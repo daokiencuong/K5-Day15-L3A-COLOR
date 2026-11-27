@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hà Nội Ăn Gì? — Tour Ẩm Thực Hà Nội</title>
+<style>
+@font-face{font-family:Poppins;font-weight:500;src:url(__F500__) format('woff2');font-display:swap}
+@font-face{font-family:Poppins;font-weight:600;src:url(__F600__) format('woff2');font-display:swap}
+@font-face{font-family:Poppins;font-weight:700;src:url(__F700__) format('woff2');font-display:swap}
+@font-face{font-family:'Baloo 2';font-weight:800;src:url(__FBALOO__) format('woff2');font-display:swap}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:#F5E6C8;font-family:Poppins,system-ui,sans-serif;color:#fff;-webkit-font-smoothing:antialiased;touch-action:pan-y}
+:root{--u:1px;--n:1px}
+.stage{position:fixed;inset:0;overflow:hidden;user-select:none;-webkit-user-select:none}
+.slide{position:absolute;inset:0;overflow:hidden;display:none}
+.slide.show{display:block}
+.frame{position:absolute;width:calc(var(--u)*1440);height:calc(var(--u)*900);left:calc(50% - var(--u)*720);top:calc(50% - var(--u)*450)}
+body.mobile .frame{top:calc(50% - var(--u)*450 + 8px)}
+.layer{position:absolute;inset:0;will-change:transform}
+.word{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;font-family:Poppins;font-weight:700;line-height:1;color:#fff}
+.shadow-el{position:absolute;border-radius:50%;background:radial-gradient(closest-side,rgba(60,40,80,.22),rgba(60,40,80,0));filter:blur(calc(var(--u)*4))}
+.piece{position:absolute}
+.piece-inner{width:100%;height:100%;background-repeat:no-repeat}
+@keyframes bob{from{transform:translateY(calc(var(--u)*-7)) rotate(calc(var(--rot) - 3deg))}to{transform:translateY(calc(var(--u)*7)) rotate(calc(var(--rot) + 3deg))}}
+.fruit-inner{animation:bob var(--dur) ease-in-out var(--del) infinite alternate}
+.corner-layer{filter:blur(calc(var(--u)*9))}
+.dish-label{position:absolute;left:calc(var(--u)*1100);top:calc(var(--u)*560);width:calc(var(--u)*300);color:#fff;text-shadow:0 2px 10px rgba(0,0,0,.28);display:flex;flex-direction:column;gap:calc(var(--u)*6)}
+.dish-label .lb-name{font-family:'Baloo 2',Poppins,sans-serif;font-weight:800;font-size:calc(var(--u)*40);line-height:1.1;letter-spacing:-.01em}
+.dish-label .lb-ing{font-size:calc(var(--u)*18);font-weight:500;line-height:1.5;opacity:.95}
+.dish-label .lb-serve{font-size:calc(var(--u)*15);font-weight:600;letter-spacing:.14em;text-transform:uppercase;opacity:.85;margin-top:calc(var(--u)*4)}
+body.mobile .dish-label{display:none}
+.ui{position:fixed;inset:0;z-index:10;pointer-events:none}
+.ui a,.ui button{pointer-events:auto;background:none;border:0;color:#fff;font-family:inherit;text-shadow:0 1px 6px rgba(90,70,40,.18);cursor:pointer}
+.header{position:absolute;left:calc(var(--n)*50);right:calc(var(--n)*50);top:calc(var(--n)*26);height:calc(var(--n)*50);display:flex;align-items:center}
+.logo{font-family:'Baloo 2',Poppins,sans-serif;font-weight:800;font-size:calc(var(--n)*51);letter-spacing:-.02em;line-height:1;text-decoration:none}
+.tabs{position:absolute;left:50%;transform:translateX(-50%);display:flex;gap:calc(var(--n)*88);font-size:calc(var(--n)*21);font-weight:500;align-items:center}
+.tab{padding:calc(var(--n)*6) 0;white-space:nowrap}
+.underline{position:absolute;bottom:calc(var(--n)*-2);left:0;height:2px;background:#fff;border-radius:2px;transition:transform .6s cubic-bezier(.65,0,.35,1),width .6s cubic-bezier(.65,0,.35,1)}
+.accounts{margin-left:auto;display:flex;gap:calc(var(--n)*22);font-size:calc(var(--n)*21);font-weight:500;align-items:center}
+.accounts .sep{opacity:.9}
+.tour-meta{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--n)*78);font-size:calc(var(--n)*14);font-weight:500;letter-spacing:.24em;text-transform:uppercase;opacity:.85;white-space:nowrap;text-shadow:0 1px 6px rgba(90,70,40,.18)}
+.shop{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--n)*36);font-size:calc(var(--n)*21);font-weight:600;letter-spacing:.2em;padding:calc(var(--n)*10) calc(var(--n)*16);text-decoration:none;white-space:nowrap}
+.arrow{position:absolute;bottom:calc(var(--n)*30);width:calc(var(--n)*52);height:calc(var(--n)*52);display:grid;place-items:center;padding:0}
+.prev{left:calc(var(--n)*36)}
+.next{right:calc(var(--n)*36)}
+.arrow svg{width:calc(var(--n)*28);height:calc(var(--n)*28)}
+body.mobile .header{left:20px;right:20px;top:16px;height:40px}
+body.mobile .logo{font-size:34px}
+body.mobile .accounts{font-size:15px;gap:10px}
+body.mobile .tabs{top:36px;gap:22px;font-size:15px}
+body.mobile .shop{font-size:15px;bottom:22px}
+body.mobile .tour-meta{font-size:10px;bottom:50px;letter-spacing:.16em}
+body.mobile .arrow{width:48px;height:48px;bottom:12px}
+body.mobile .prev{left:8px}
+body.mobile .next{right:8px}
+body.mobile .arrow svg{width:24px;height:24px}
+@media (prefers-reduced-motion:reduce){
+.fruit-inner{animation:none;transform:rotate(var(--rot))}
+.underline{transition:none}
+}
+</style>
+</head>
+<body>
+<div class="stage" id="stage"></div>
+<div class="ui" id="ui">
+  <div class="header" id="header">
+    <a class="logo" href="#" id="logo" title="Tour ẩm thực Hà Nội — 4 chặng, một ngày">Hà Nội Ăn Gì?</a>
+    <div class="tabs" id="tabs">
+      <button class="tab" data-flavour="0">Sáng</button>
+      <button class="tab" data-flavour="1">Trưa</button>
+      <button class="tab" data-flavour="2">Chiều</button>
+      <button class="tab" data-flavour="3">Tối</button>
+      <span class="underline" id="underline"></span>
+    </div>
+    <div class="accounts" id="accounts"><a href="#">Lộ trình</a><span class="sep">|</span><a href="#">Giá tour</a></div>
+  </div>
+  <div class="tour-meta" id="tourMeta">Tour trong ngày · 4 chặng · 6 giờ · Hà Nội</div>
+  <a class="shop" id="shop" href="#">ĐẶT TOUR</a>
+  <button class="arrow prev" id="prev" aria-label="Món trước">
+    <svg viewBox="0 0 28 28" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M24 14H4 M12 6l-8 8 8 8"/></svg>
+  </button>
+  <button class="arrow next" id="next" aria-label="Món tiếp">
+    <svg viewBox="0 0 28 28" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14h20 M16 6l8 8-8 8"/></svg>
+  </button>
+</div>
+<script>
+(function(){
+'use strict';
+const ENC = 'https://images.higgs.ai/?default=1&output=webp&w=2048&q=85&url=';
+const ORIGIN = 'https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/';
+const SHEETS = [
+  'sheets/pho.png',
+  'sheets/buncha.png',
+  'sheets/banhxeo.png',
+  'sheets/bunrieu.png'
+];
+const NAMES = ['Phở sáng','Bún chả','Bánh xèo','Cơm tấm'];
+const BG = ['#F5E6C8','#D98E5A','#F2C14E','#C8453B'];
+const ITEMS = [
+  [[0,0,1024,1024],[1024,0,1024,1024],[0,1024,1024,1024],[1024,1024,1024,1024]],
+  [[0,0,1024,1024],[1024,0,1024,1024],[0,1024,1024,1024],[1024,1024,1024,1024]],
+  [[0,0,1024,1024],[1024,0,1024,1024],[0,1024,1024,1024],[1024,1024,1024,1024]],
+  [[0,0,1024,1024],[1024,0,1024,1024],[0,1024,1024,1024],[1024,1024,1024,1024]]
+];
+const BOTTLE = [[485,175,470],[480,180,480],[478,178,484],[480,175,480]];
+const SHADOWS = [[345,650,170,24],[720,708,320,30],[1318,638,160,22],[1045,760,150,22]];
+// item, x, y, w, rotation, mirror, layer
+const FRUITS = [
+  [[1,383,178,120,0,0,'fruit'],[2,960,232,130,0,0,'fruit'],[3,255,470,190,-8,0,'fruit','sheets/beef.png'],[1,1247,455,132,15,0,'fruit'],[2,968,590,120,30,0,'fruit'],[3,-15,590,260,0,0,'corner'],[1,1282,40,210,0,0,'corner']],
+  [[1,383,178,140,-10,0,'fruit'],[2,960,232,150,0,0,'fruit'],[3,295,478,160,0,0,'fruit'],[1,1247,455,150,15,0,'fruit'],[2,968,590,145,10,0,'fruit'],[3,-15,590,270,0,0,'corner'],[1,1282,40,210,0,0,'corner']],
+  [[1,383,178,130,0,0,'fruit'],[2,960,232,135,0,0,'fruit'],[3,295,478,145,15,0,'fruit'],[1,1247,455,150,20,0,'fruit'],[2,968,590,135,-12,0,'fruit'],[3,-15,590,255,0,0,'corner'],[1,1282,40,205,0,0,'corner']],
+  [[1,383,178,130,0,0,'fruit'],[2,960,232,135,20,0,'fruit'],[3,295,478,145,-10,0,'fruit'],[1,1247,455,140,15,0,'fruit'],[2,968,590,140,-15,0,'fruit'],[3,-15,590,255,0,0,'corner'],[1,1282,40,205,0,0,'corner']]
+];
+const LABELS = [
+  {name:'Chặng 01 · 07:00', ing:'Phở bò — Hà Nội buổi sáng', serve:'Phố cổ · 1 bát · 45 phút'},
+  {name:'Chặng 02 · 11:30', ing:'Bún chả — thịt nướng than hoa', serve:'Hàng Mành · 1 suất · 60 phút'},
+  {name:'Chặng 03 · 15:30', ing:'Bánh xèo — giòn, tôm, rau sống', serve:'Tây Hồ · 2 cái · 45 phút'},
+  {name:'Chặng 04 · 18:30', ing:'Cơm tấm — kết thúc một ngày', serve:'Hoàn Kiếm · 1 đĩa · 60 phút'}
+];
+const WORD_FACTOR=.40, SHADOW_FACTOR=.30, BOTTLE_FACTOR=.15, FRUIT_FACTOR=.55, CORNER_FACTOR=.75;
+const EASE_OPEN='cubic-bezier(0.22,0.8,0.3,1)';
+const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const stage=document.getElementById('stage');
+const tabs=document.getElementById('tabs');
+const underline=document.getElementById('underline');
+const tabEls=[...tabs.querySelectorAll('.tab')];
+const slides=[], layerRefs=[];
+let current=0, busy=false, lastInteraction=-Infinity, frameW=1440, currentMobile=false;
+
+function design(v){ return 'calc(var(--u)*'+v+')'; }
+
+function cropStyle(el,item,w){
+  const s=w/item[2];
+  el.style.width=design(w);
+  el.style.height=design(item[3]*s);
+  el.style.backgroundImage='url("'+SHEETS[0]+'")';
+  el.style.backgroundSize=design(2048*s)+' '+design(2048*s);
+  el.style.backgroundPosition=design(-item[0]*s)+' '+design(-item[1]*s);
+}
+
+function buildSlides(){
+  for(let i=0;i<4;i++){
+    const slide=document.createElement('section');
+    slide.className='slide';
+    slide.style.background=BG[i];
+    const frame=document.createElement('div'); frame.className='frame';
+    const layers={};
+    ['word','shadow','bottle','fruit','corner'].forEach(name=>{
+      const l=document.createElement('div'); l.className='layer'+(name==='corner'?' corner-layer':'');
+      layers[name]=l; frame.appendChild(l);
+    });
+    // word
+    const word=document.createElement('div'); word.className='word'; word.textContent=NAMES[i];
+    layers.word.appendChild(word);
+    // shadows
+    SHADOWS.forEach(s=>{
+      const el=document.createElement('div'); el.className='shadow-el';
+      el.style.left=design(s[0]-s[2]/2); el.style.top=design(s[1]-s[3]/2);
+      el.style.width=design(s[2]); el.style.height=design(s[3]);
+      layers.shadow.appendChild(el);
+    });
+    // bottle
+    const bottle=document.createElement('div'); bottle.className='piece';
+    const bottleInner=document.createElement('div'); bottleInner.className='piece-inner';
+    bottle.appendChild(bottleInner); layers.bottle.appendChild(bottle);
+    // fruits
+    FRUITS[i].forEach(f=>{
+      const outer=document.createElement('div'); outer.className='piece';
+      outer.style.left=design(f[1]); outer.style.top=design(f[2]);
+      if(f[5]) outer.style.transform='scaleX(-1)';
+      const inner=document.createElement('div'); inner.className='piece-inner fruit-inner';
+      inner.style.setProperty('--rot',f[4]+'deg');
+      inner.style.setProperty('--dur',(3.2+Math.random()*1.8).toFixed(2)+'s');
+      inner.style.setProperty('--del',(-Math.random()*4).toFixed(2)+'s');
+      outer.appendChild(inner);
+      layers[f[6]].appendChild(outer);
+      cropStyle(inner,ITEMS[i][f[0]],f[3]);
+      if(f[7]){ inner.style.backgroundImage='url("'+f[7]+'")'; inner.style.backgroundSize='100% 100%'; inner.style.backgroundPosition='0 0'; }
+    });
+    // dish label
+    const label=document.createElement('div'); label.className='dish-label';
+    const lbName=document.createElement('div'); lbName.className='lb-name'; lbName.textContent=LABELS[i].name;
+    const lbIng=document.createElement('div'); lbIng.className='lb-ing'; lbIng.textContent=LABELS[i].ing;
+    const lbServe=document.createElement('div'); lbServe.className='lb-serve'; lbServe.textContent=LABELS[i].serve;
+    label.append(lbName,lbIng,lbServe); layers.fruit.appendChild(label);
+    slide.appendChild(frame); stage.appendChild(slide);
+    slides.push(slide); layerRefs.push({layers,word,frame,bottle,bottleInner});
+  }
+  // bottle backgrounds use their own sheet per slide
+  layerRefs.forEach((r,i)=>{
+    const b=BOTTLE[i];
+    r.bottle.style.left=design(b[0]); r.bottle.style.top=design(b[1]);
+    cropStyle(r.bottleInner,ITEMS[i][0],b[2]);
+    r.bottleInner.style.backgroundImage='url("'+SHEETS[i]+'")';
+  });
+  // fruit backgrounds already set from SHEETS[0]; fix to per-slide sheet
+  for(let i=0;i<4;i++){
+    const inners=layerRefs[i].layers.fruit.querySelectorAll('.piece-inner');
+    inners.forEach(el=>el.style.backgroundImage='url("'+SHEETS[i]+'")');
+    layerRefs[i].layers.corner.querySelectorAll('.piece-inner').forEach(el=>el.style.backgroundImage='url("'+SHEETS[i]+'")');
+  }
+}
+
+let ink100={};
+function measureFonts(){
+  const ctx=document.createElement('canvas').getContext('2d');
+  NAMES.forEach(n=>{
+    ctx.font='700 100px Poppins';
+    const m=ctx.measureText(n);
+    ink100[n]=m.actualBoundingBoxLeft+m.actualBoundingBoxRight;
+  });
+}
+
+function sizeWord(i){
+  const n=NAMES[i], word=layerRefs[i].word;
+  const wide=ink100[n]*445/100;
+  let F,ls;
+  let maxInk;
+  if(currentMobile){
+    const vis=Math.min(1440, window.innerWidth/(frameW/1440));
+    maxInk=vis*0.92;
+  } else {
+    maxInk=1400;
+  }
+  if(wide<=maxInk){
+    F=445; ls='0.005em';
+  } else {
+    F=Math.min(445,maxInk*100/ink100[n]); ls='-0.035em';
+  }
+  const baseline=403.5+0.698*F/2;
+  const top=baseline-0.85*F;
+  word.style.fontSize=design(F);
+  word.style.top=design(top);
+  word.style.letterSpacing=ls;
+}
+
+function layout(){
+  const vw=window.innerWidth, vh=window.innerHeight;
+  currentMobile=(vw<=820)||(vh>vw);
+  document.body.classList.toggle('mobile',currentMobile);
+  let u;
+  if(currentMobile) u=Math.min(vw/640,(vh-200)/620);
+  else u=Math.min(vw/1440,vh/900);
+  document.documentElement.style.setProperty('--u',u+'px');
+  frameW=1440*u;
+  let n;
+  if(currentMobile) n=1;
+  else n=Math.max(0.5,Math.min(1.3,Math.min(vw/1440,vh/900)));
+  document.documentElement.style.setProperty('--n',n+'px');
+  for(let i=0;i<4;i++) sizeWord(i);
+  // Normalise slide state after a resize so an interrupted transition cannot
+  // leave a hidden slide stacked above the active one.
+  if(!busy){
+    for(let i=0;i<4;i++){
+      clearLayers(i);
+      if(i===current) setSlideZ(i,2,true); else setSlideZ(i,0,false);
+    }
+  }
+}
+
+function updateUnderline(instant){
+  const tab=tabEls[current];
+  underline.style.transition=instant?'none':'';
+  underline.style.width=tab.offsetWidth+'px';
+  underline.style.transform='translateX('+tab.offsetLeft+'px)';
+  tabEls.forEach((t,i)=>{
+    if(i===current) t.setAttribute('aria-current','true'); else t.removeAttribute('aria-current');
+  });
+}
+
+const C_T=[0,.031,.134,.206,.278,.34,.412,.485,.546,.583,.62,.69,.79,.85,.93,1];
+const C_C=[0,.006,.012,.023,.047,.07,.105,.158,.246,.55,.825,.9,.94,.956,.975,1];
+function cover(t){
+  if(t<=0) return 0; if(t>=1) return 1;
+  for(let i=1;i<C_T.length;i++){
+    if(t<=C_T[i]){
+      const k=(t-C_T[i-1])/(C_T[i]-C_T[i-1]);
+      const s=k*k*(3-2*k);
+      return C_C[i-1]+(C_C[i]-C_C[i-1])*s;
+    }
+  }
+  return 1;
+}
+function easeOutQuad(x){ return 1-(1-x)*(1-x); }
+
+function setSlideZ(index,z,show){
+  const s=slides[index];
+  if(show) s.classList.add('show'); else s.classList.remove('show');
+  s.style.zIndex=z;
+}
+function clearLayers(i){
+  const r=layerRefs[i];
+  Object.values(r.layers).forEach(l=>{ l.style.transform=''; });
+  slides[i].style.clipPath='';
+}
+function shiftLayers(i,x){
+  const r=layerRefs[i];
+  Object.values(r.layers).forEach(l=>{ l.style.transform='translateX('+x+'px)'; });
+}
+
+function goTo(target,dir){
+  if(busy||target===current) return;
+  busy=true;
+  const from=current;
+  updateUnderline(false);
+  if(reduced){
+    setSlideZ(from,1,false);
+    setSlideZ(target,2,true);
+    clearLayers(target);
+    current=target; busy=false;
+    return;
+  }
+  const A=from,B=target;
+  setSlideZ(B,1,true);
+  setSlideZ(A,2,true);
+  const factors=[WORD_FACTOR,SHADOW_FACTOR,BOTTLE_FACTOR,FRUIT_FACTOR,CORNER_FACTOR];
+  const BL=Object.values(layerRefs[B].layers);
+  const dur=970, start=performance.now();
+  function frame(now){
+    const t=(now-start)/dur;
+    const tc=Math.min(t,1);
+    const c=cover(tc);
+    slides[A].style.clipPath=dir>0?('inset(0 '+(c*100)+'% 0 0)'):('inset(0 0 0 '+(c*100)+'%)');
+    shiftLayers(A,-dir*c*0.14*frameW);
+    const k=easeOutQuad(Math.max(0,Math.min(1,(t-0.5)/0.42)));
+    BL.forEach((l,idx)=>{ l.style.transform='translateX('+(dir*(1-k)*factors[idx]*frameW)+'px)'; });
+    if(t<1.02){ requestAnimationFrame(frame); }
+    else {
+      clearLayers(A); clearLayers(B);
+      setSlideZ(A,1,false);
+      setSlideZ(B,2,true);
+      current=B; busy=false;
+    }
+  }
+  requestAnimationFrame(frame);
+}
+function next(){ goTo((current+1)%4,1); lastInteraction=performance.now(); }
+function prev(){ goTo((current+3)%4,-1); lastInteraction=performance.now(); }
+function tabGo(i){ const dir=i>current?1:-1; goTo(i,dir); lastInteraction=performance.now(); }
+
+let downX=0,downY=0;
+stage.addEventListener('pointerdown',e=>{ downX=e.clientX; downY=e.clientY; });
+window.addEventListener('pointerup',e=>{
+  const dx=e.clientX-downX, dy=e.clientY-downY;
+  if(Math.abs(dx)>45 && Math.abs(dx)>Math.abs(dy)){
+    if(dx<0) next(); else prev();
+  }
+});
+window.addEventListener('keydown',e=>{
+  if(e.key==='ArrowRight'){ next(); }
+  else if(e.key==='ArrowLeft'){ prev(); }
+});
+tabEls.forEach((t,i)=>t.addEventListener('click',()=>tabGo(i)));
+document.getElementById('next').addEventListener('click',next);
+document.getElementById('prev').addEventListener('click',prev);
+['#logo','#shop','#accounts a'].forEach(sel=>document.querySelectorAll(sel).forEach(el=>el.addEventListener('click',()=>{lastInteraction=performance.now();})));
+
+function opening(){
+  const r=layerRefs[current];
+  const factors=[WORD_FACTOR,SHADOW_FACTOR,BOTTLE_FACTOR,FRUIT_FACTOR,CORNER_FACTOR];
+  if(!reduced){
+    Object.values(r.layers).forEach((l,idx)=>{
+      l.animate([{transform:'translateX('+(factors[idx]*frameW)+'px)'},{transform:'translateX(0)'}],{duration:900,easing:EASE_OPEN});
+    });
+    const ui=[['logo',250],['tabs',330],['accounts',410],['prev',490],['shop',570],['next',650],['tourMeta',570]];
+    ui.forEach(([id,delay])=>{
+      const el=document.getElementById(id);
+      el.style.opacity='0';
+      const a=el.animate([{opacity:0,translate:'0 14px'},{opacity:1,translate:'0 0'}],{duration:1000,delay,easing:EASE_OPEN,fill:'forwards'});
+      a.finished.then(()=>{ el.style.opacity=''; el.style.translate=''; a.cancel(); }).catch(()=>{});
+    });
+  }
+  setTimeout(()=>{
+    Object.values(layerRefs[current].layers).forEach(l=>{ l.style.transform=''; });
+    ['logo','tabs','accounts','prev','shop','next'].forEach(id=>{const el=document.getElementById(id);el.style.opacity='';el.style.translate='';});
+  },3000);
+}
+
+buildSlides();
+layout();
+setSlideZ(0,2,true);
+updateUnderline(true);
+
+function start(){
+  measureFonts();
+  layout();
+  updateUnderline(true);
+  opening();
+  setInterval(()=>{
+    if(document.visibilityState==='visible' && performance.now()-lastInteraction>6000 && !busy) next();
+  },2600);
+}
+if(document.fonts && document.fonts.ready) document.fonts.ready.then(start); else window.addEventListener('load',start);
+window.addEventListener('resize',layout);
+})();
+</script>
+</body>
+</html>
