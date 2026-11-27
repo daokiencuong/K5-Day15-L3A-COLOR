@@ -1,29 +1,35 @@
-"""Luồng chính của bản chạy thử — NHÓM VIẾT. Điền ở guide bước 3.2.
+"""Workflow dành cho một khách lên lịch ăn một ngày tại Hà Nội."""
 
-`python run.py`, `python run.py eval` và `python run.py simulate` đều gọi answer(text).
+import json
 
-Hợp đồng:
-    answer(text: str) -> dict có khoá "output" (str): kết quả đưa cho người dùng.
-    Token, tên model, số lần gọi model / công cụ: khung tự đếm qua call_model và @tool — không cần trả.
-    Bộ chạy gửi NGUYÊN ô input của câu thử vào text. Dữ liệu nền (bài học, thông báo, lịch…)
-    do luồng của nhóm tự đọc qua công cụ trong tools.py.
-
-Hình dạng: đúng như sơ đồ ở spec.md §4 (guide bước 2.2) — workflow cố định, một agent, hay nhiều agent.
-Khung dưới đây là một workflow 2 bước VÍ DỤ, chỉ để luồng chạy hết từ trước CP2. Thay bằng luồng của nhóm.
-Nếu viết vòng lặp agent (AI tự chọn bước tiếp): đặt giới hạn MAX_STEPS và ghi lý do dừng bằng note("dừng: …").
-"""
 from ai import call_model
-from tools import search_example
-from tracing import note  # noqa: F401
+from foodtour import Foodtour
+from tools import kiem_lich_trinh, tra_danh_muc, tra_giao_thong, tra_thoi_tiet
+from tracing import note
 
-SYSTEM = ""     # NHÓM VIẾT: hướng dẫn hệ thống cho model (vai trò, phạm vi, khi nào nói "không có")
-MAX_STEPS = 5   # dùng khi viết vòng lặp agent
+
+SYSTEM = (
+    "Trích xuất yêu cầu foodtour Hà Nội thành một đối tượng JSON. "
+    "Dùng date (YYYY-MM-DD), budget_vnd, start_time, end_time, start_point, "
+    "required_items, preferred_items, vegetarian_only, travel_mode (walk hoặc motorbike), "
+    "snack (required hoặc optional), max_travel_leg_min, min_rating, min_review_count, "
+    "max_item_price_vnd, avoid_rain và avoid_congestion khi người dùng nêu. "
+    "Hai danh sách món dùng mã trong danh mục. Nếu chỉ đặt bàn, dùng intent=reserve_table. "
+    "Nếu địa điểm ngoài Hà Nội, ghi city. Bỏ trống các khóa còn thiếu."
+)
 
 
 def answer(text: str) -> dict:
-    # Bước 1 (ví dụ): lấy căn cứ từ dữ liệu / công cụ của bài toán
-    found = search_example(text)
-    context = "\n".join("[%s] %s" % (p["code"], p["text"]) for p in found)
-    # Bước 2 (ví dụ): model quyết định dựa trên căn cứ
-    reply = call_model(SYSTEM, "Căn cứ:\n%s\n\nĐầu vào của người dùng:\n%s" % (context, text))
-    return {"output": reply["text"]}
+    catalog = tra_danh_muc()
+    reply = call_model(SYSTEM, text)
+    query = json.loads(reply["text"])
+    day = query.get("date")
+    weather = tra_thoi_tiet(day) if day else None
+    traffic = tra_giao_thong(day) if day else None
+    tour = Foodtour(catalog, weather_for_date=lambda _: weather, traffic_for_date=lambda _: traffic)
+    output = tour.plan(query)
+    violations = kiem_lich_trinh(tour, query, output)
+    if violations:
+        raise ValueError("Lịch không qua bộ kiểm: " + ", ".join(violations))
+    note("dừng: " + output["status"])
+    return {"output": json.dumps(output, ensure_ascii=False, indent=2)}

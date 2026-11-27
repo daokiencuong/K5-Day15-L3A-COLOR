@@ -1,48 +1,14 @@
-# Tổng hợp bằng chứng pain
+# Bằng chứng người dùng · Tiến độ CP2
 
-> Điền ở guide bước 1.2, xong trước **CP3 10:00 Thứ Bảy 28/11**. Chấm ở rubric R1.
-> Ba nguồn ngang nhau — tối thiểu **≥1 nguồn đạt ngưỡng**. Mạnh nhất: đào data ra insight → hỏi người dùng để kiểm lại (hoặc ngược lại).
+## Nguồn đã đọc
 
-## 1. Nguồn đã dùng
+- VietnamNet ghi nhận một quán chay Hà Nội phục vụ phở vào thứ Hai và thứ Ba, bún bò Huế từ thứ Tư đến Chủ nhật. Bài viết cũng ghi giá nhóm món chính khoảng 25.000–40.000 đồng một bát. Ví dụ này cho thấy lịch ăn cần phân biệt giờ mở quán với ngày bán món. [Bài ghi nhận của VietnamNet](https://vietnamnet.vn/khach-tay-khach-ta-xep-hang-tu-phuc-vu-do-chay-trong-can-nha-co-o-ha-noi-2467480.html)
+- Dân trí mô tả hành trình ăn một ngày ở Hà Nội với nhiều điểm, giờ mở và giá tham khảo. Bài lưu ý quán đông cuối tuần và khách nên đi sớm để giảm thời gian chờ. [Bài ghi nhận của Dân trí](https://dantri.com.vn/du-lich/food-tour-ha-noi-voi-500000-dong-an-du-mon-ngon-dac-san-pho-co-20250405110934570.htm)
 
-| Nguồn | Đạt ngưỡng? | File |
-|---|---|---|
-| Đào data (x/N, %, cách đếm chạy lại được, ≥5 ví dụ) | ☐ | `evidence/data-mining.md` |
-| Phỏng vấn (≥3 người ngoài nhóm, đúng người dùng) | ☐ | `evidence/interviews/P1.md`… |
-| Khảo sát (≥20 người ngoài nhóm, đúng người dùng) | ☐ | `evidence/survey/` |
+## Phần đang xác minh
 
-## 2. Số chính
+Đã đọc hai nguồn công khai để xác định tình huống cần kiểm chứng. Cả hai mô tả bối cảnh quán ăn, giờ bán, giá hoặc việc chờ. Còn thiếu trải nghiệm trực tiếp được ghi nhận từ đúng nhóm khách đi Hà Nội một mình, nên chưa có tỷ lệ gặp vấn đề, số phút mất thêm hoặc mức chi phí phát sinh để báo cáo.
 
-- Đào data: __/__ (__%) …
-- Phỏng vấn: __/3 người gặp *(n nhỏ không ghi %)* · số lần / tháng: P1 __, P2 __, P3 __ · mỗi lần mất __–__ phút
-- Khảo sát: n = __ · __/__ (__%) …
+Nguồn tiếp theo là phỏng vấn ngắn hoặc review công khai có ghi trải nghiệm tự lên lịch ăn nhiều điểm. Chỉ ghi nhận ca kể lại một chuyến cụ thể. Với mỗi ca, ghi điều người dùng dự định, điều buộc họ đổi kế hoạch, số phút hoặc số tiền phát sinh nếu họ nhớ, và câu dẫn nguyên văn. Đếm số người gặp vấn đề trên tổng số người được hỏi, phân biệt các lý do như hụt giờ bán, chặng đi lâu, mưa hoặc giá lệch dự kiến.
 
-Phỏng vấn nhiều vai thì đếm theo từng vai, không cộng chung.
-
-| | Vai | Gặp pain? | Số lần / 1 tháng qua | Lần gần nhất mất | Đang xoay xở bằng |
-|---|---|---|---|---|---|
-| P1 | | | | | |
-| P2 | | | | | |
-| P3 | | | | | |
-
-## 3. ≥5 trích dẫn hoặc ví dụ nguyên văn (có nguồn, bỏ tên)
-
-1. "…" — P_ / dòng data __ / phiếu khảo sát __
-2.
-3.
-4.
-5.
-
-## 4. Các nguồn có khớp nhau không
-
-Data nói __; người dùng nói __. Khớp / lệch ở đâu, vì sao: __
-
-## 5. Kết luận
-
-Giả thuyết ở `evidence/hypothesis.md`: **đúng / sai / phải đổi** — vì __. Điều vẫn chưa biết: __
-
-## Lịch hẹn (dùng cho CP2 — chỉ ghi vai và giờ, không tên)
-
-| Vai | Giờ hẹn | Đã xong? |
-|---|---|---|
-| | | |
+Câu hỏi mở đầu cho người dùng là “Lần gần nhất bạn đi Hà Nội một mình và dự định ăn ở nhiều điểm, bữa nào đã phải thay đổi? Điều gì xảy ra và bạn mất thêm bao nhiêu phút hoặc tiền?”

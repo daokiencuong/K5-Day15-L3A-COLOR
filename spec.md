@@ -1,79 +1,116 @@
-# AI SPEC — [Tên lát cắt] · Nhóm [tên nhóm] · Phòng [XXX] · Zone [X]
+# AI SPEC · Foodtour Hà Nội một ngày · Nhóm COLOR
 
-> Mốc nộp: §7 chốt chuẩn "đạt" tại **CP2 19:30 Thứ Sáu 27/11** · §0–§7 nộp **CP3 10:00 Thứ Bảy 28/11** · đủ §0–§10 **CP4 14:30 Thứ Bảy 28/11** · §10 changelog ghi tiếp đến **23:59 Thứ Bảy 28/11**.
-> Đầu mỗi mục ghi bước guide (`02-guide.md` trong repo đề) chỉ cách điền. Mỗi mục ngắn, có số và nguồn; chi tiết để ở file được trỏ tới. Xoá dòng hướng dẫn trong ngoặc vuông khi điền xong.
+Track C · Mini Hackathon AI20K · Bản thiết kế CP2
 
-Track: [ ] A · [ ] B · [ ] C · [ ] D · [ ] E — bài toán: [đề gợi ý trong file track, hoặc bài toán nhóm tự mở rộng] __
-Data BTC cấp đã dùng (nếu có — không commit nguyên file): __
+## §0. Phạm vi
 
-## §0. Hiện tại việc này diễn ra thế nào *(guide 1.1)*
-- Luồng hiện tại của việc này, trong khoá hoặc trên app thật (3–5 bước; ảnh chụp từ tài khoản của mình, đã che thông tin):
-- Công cụ / AI đang được dùng cho việc này (nếu có) + nguồn. Không kiểm được thì ghi "chưa kiểm":
+Một khách đi Hà Nội một mình muốn có lịch ăn sáng, trưa, tối trong cùng một ngày. Điểm ăn nhẹ là tùy chọn, trừ khi khách yêu cầu rõ. Bản CP2 đánh giá trên một danh mục quán giả lập có giới hạn. Lịch gồm tên món, giờ ăn, giá theo suất, điểm và số lượt đánh giá của quán, chặng di chuyển, tình trạng giao thông, khung giờ mưa và tổng tiền món.
 
-## §1. Người dùng & bằng chứng *(guide 1.1, 1.2)*
-- Người dùng chính (một vai cụ thể):
-- Việc họ cố làm xong (`động từ + đối tượng + bối cảnh`, không có chữ AI):
-- Hôm nay họ giải bằng gì, hỏng ở đâu, vì sao chưa bỏ:
-- Pain (KHÔNG chữ AI): ai — đang làm gì — vướng đâu — hậu quả gì:
-- Bằng chứng — số chính + kết luận (chi tiết: `evidence/summary.md`): __
+## §1. Bài toán người dùng
 
-## §2. Impact & quyết định chọn *(guide 1.3)*
+Khách muốn thử nhiều món Hà Nội trong một ngày và phải đối chiếu giờ bán từng món, giá suất một người và thời gian đi giữa các quán. Nhóm cần xác minh tần suất khách phải đổi lịch và số phút hoặc số tiền phát sinh qua review hoặc phỏng vấn về chuyến đi thực tế. Chưa có số liệu đã xác minh trong bản CP2 này. Xem [tiến độ bằng chứng](evidence/summary.md).
 
-| Hướng | Bao nhiêu người gặp | Bao nhiêu lần / tháng | Mỗi lần tốn gì | Impact / tháng | Làm kịp không | Chọn? |
-|---|---|---|---|---|---|---|
-|  |  |  |  |  |  |  |
-|  |  |  |  |  |  |  |
-|  |  |  |  |  |  |  |
+## §2. Đầu vào và kết quả
 
-- **Impact / tháng** của hướng chọn = __ người × __ lần × __ phút = __ — nguồn từng thừa số: __ (không có nguồn thì ghi rõ *(tự ước tính)*)
-- Hướng ĐÃ LOẠI + vì sao (giữ lại, đừng xoá):
-- Số lần / tháng của từng kiểu người dùng (dùng cho persona ở §8):
+- Bắt buộc có ngày đi cụ thể và ngân sách ăn uống tính bằng VND. Mặc định khung ngày là 07:00–21:00, điểm xuất phát `O`, đi bộ và chỉ xếp ba bữa chính. Khách có thể chọn xe máy cá nhân, đặt trần phút mỗi chặng, yêu cầu tránh đi lúc mưa hoặc tránh chặng có tắc đường. Bộ lọc quán nhận điểm sao tối thiểu, số lượt đánh giá tối thiểu và giá món tối đa cho mỗi lượt ăn. Khách cũng có thể nhập món bắt buộc, món ưu tiên, yêu cầu ăn chay, giờ đi và yêu cầu ăn nhẹ. Nếu điểm xuất phát chưa có dữ liệu tuyến, báo dữ liệu thiếu.
+- `lich_hop_le` trả lịch kèm tổng tiền món, giá và đánh giá từng điểm, giờ khởi hành và phút di chuyển từng chặng, trạng thái mưa và giao thông, cùng phiên bản dữ liệu. `can_lam_ro` chỉ rõ trường còn thiếu hoặc mơ hồ. `thieu_du_lieu` nêu trường cần xác minh. `khong_kha_thi` nêu ràng buộc cản trở và gợi ý điều chỉnh để khách quyết định. `tu_choi` áp dụng cho yêu cầu ngoài phạm vi như đặt bàn hoặc lên lịch ngoài Hà Nội.
+- Khách chọn có đi theo lịch hoặc có nới ràng buộc hay không. Yêu cầu về dị ứng cần xác nhận với quán vì dữ liệu mẫu không có thông tin chế biến chéo.
 
-## §3. Giải pháp tương tự *(guide 2.1)*
-- [sản phẩm / tính năng gần giống]: một điều đáng học · một điều đáng né · mình khác gì
+## §3. Dữ liệu và công cụ
 
-## §4. Thiết kế *(guide 2.2, 3.2)*
-- **Lát cắt MỘT CÂU** (1 người dùng · 1 việc · 1 quyết định AI · 1 kết quả):
-- Không làm (≥3 điều):
-- **Sơ đồ** (ảnh / Mermaid / draw.io): [chèn ở đây]
-- **Hình dạng:** [ ] workflow cố định · [ ] một agent · [ ] nhiều agent — 2 dòng lý do, và vì sao **không** chọn hình dạng phức tạp hơn:
-- **AI dựa vào đâu** — mỗi công cụ (khớp `codebase/tools.py`):
+- `tra_danh_muc` đọc khung bán, giá, nhãn ăn chay và số liệu đánh giá từ danh mục nội bộ. Khi tích hợp thật, `tra_thoi_tiet` gọi API dự báo thời tiết bên thứ ba theo vị trí và ngày cần xếp lịch, rồi chuẩn hóa kết quả thành các khung giờ mưa. `tra_giao_thong` lấy ước tính tuyến, trạng thái đường và phút di chuyển theo phương tiện qua adapter định tuyến. `kiem_lich_trinh` dùng cùng bản dữ liệu đầu vào với bộ xếp lịch.
+- CP2 thay hai adapter bằng dữ liệu giả lập `hn-solo-fixture-v2` trong [Data Card](data/DATA_CARD.md). Bản tích hợp dùng một bản ghi dự báo cho mỗi lượt xếp lịch, có thời điểm lấy và khoảng áp dụng. Khi phản hồi thiếu dữ liệu cho khung giờ cần kiểm, adapter báo `unknown` cho bản dự báo của lượt đó.
 
-  | Công cụ | Input | Output | Tác động ra ngoài? |
-  |---|---|---|---|
-  |  |  |  |  |
+## §4. Kiến trúc giải pháp AI
 
-- **Mức tự động:** [ ] AI gợi ý, người quyết · [ ] AI tự làm khi chắc, chuyển người khi không · [ ] AI tự làm — lý do (sai thì ai chịu gì, sửa đắt hay rẻ):
-- **Chỗ chặn rủi ro** (rủi ro lớn nhất của lát cắt bị chặn ở đâu, bằng gì):
-- **Chỗ người duyệt** (việc AI không được tự làm):
-- **Nguyên tắc thiết kế** (≥3, bắt buộc G10):
+```mermaid
+flowchart TD
+    U[Khách mô tả nhu cầu bằng tiếng Việt] --> L[AI trích xuất ngày, ngân sách, món và ưu tiên]
+    L --> S{Code kiểm đầu vào}
+    S -->|Thiếu hoặc mơ hồ| Q[Hỏi đúng thông tin cần bổ sung]
+    S -->|Ngoài phạm vi| X[Trả lời giới hạn hỗ trợ]
+    S -->|Đủ thông tin| P[Python tìm lịch và xếp hạng theo ưu tiên]
+    D[(Danh mục món, giờ bán, giá và đánh giá quán)] --> P
+    GA[Adapter giao thông] --> P
+    WA[Adapter thời tiết] --> P
+    GA <-->|Gọi API khi tích hợp thật| G3[API định tuyến bên thứ ba]
+    WA <-->|Gọi API khi tích hợp thật| W3[API dự báo thời tiết bên thứ ba]
+    MOCK[Dữ liệu mô phỏng ngoại tuyến CP2] --> GA
+    MOCK --> WA
+    P -->|Có ứng viên| V[Python kiểm lịch bằng dữ liệu gốc]
+    D --> V
+    GA --> V
+    WA --> V
+    V -->|Vi phạm| P
+    V -->|0 vi phạm| R[Trả lịch, giá, đánh giá quán và cảnh báo theo chặng]
+    P -->|Đã duyệt hết ứng viên| F{Nguyên nhân được xác định}
+    F -->|Thiếu trường cần xác minh| M[Báo dữ liệu thiếu]
+    F -->|Ràng buộc loại hết phương án| N[Nêu ràng buộc có thể nới]
+    E[Benchmark với đầu vào chuẩn] --> T[Chấm bằng code và lưu kết quả từng ca]
+    T -. Gọi cùng điểm vào .-> L
+    R -. Kết quả .-> T
+    Q -. Kết quả .-> T
+    X -. Kết quả .-> T
+    M -. Kết quả .-> T
+    N -. Kết quả .-> T
+```
 
-  | Nguyên tắc | Chỗ cụ thể trên sơ đồ / trong bản chạy thử |
-  |---|---|
-  | G10 — thu hẹp phạm vi khi không chắc |  |
-  |  |  |
-  |  |  |
+Chọn **workflow**. AI chuyển câu tiếng Việt thành JSON theo schema, gồm các ràng buộc cứng và món ưu tiên. Python đọc dữ liệu, lọc quán, tính giờ và giá, rồi duyệt các tổ hợp món. Với mỗi tổ hợp, tính giờ đến sớm nhất khả thi, dời lúc khởi hành tới sau khung mưa nếu khách yêu cầu tránh mưa. Sau khi chọn giờ ăn thỏa giờ bán và khoảng nghỉ, chọn giờ khởi hành muộn nhất vẫn tới kịp và thỏa yêu cầu về mưa. Thời lượng di chuyển trong bộ mẫu cố định theo tuyến, phương tiện và ngày. CP2 dùng bộ trích xuất mock. Bản CP3 cần gọi AI thật.
 
-- Phần nào còn giả (công cụ trả dữ liệu giả, model chế độ giả…) — ghi rõ, không giả làm thật:
+| Công cụ | Đầu vào | Đầu ra | Tác động |
+| --- | --- | --- | --- |
+| tra_danh_muc | Phiên bản cố định | Danh mục và điểm xuất phát | Chỉ đọc |
+| tra_thoi_tiet | Ngày tại Hà Nội | Khung giờ mưa hoặc chưa có dữ liệu | Chỉ đọc |
+| tra_giao_thong | Ngày đi | Tuyến ùn tắc hoặc chưa có dữ liệu | Chỉ đọc |
+| kiem_lich_trinh | Ràng buộc, lịch và dữ liệu đã đọc | Danh sách vi phạm | Chỉ đọc |
 
-## §5. Chỗ khó — 4 lớp + ≥6 kịch bản + 2 tấn công *(guide 2.3)*
+- G10 — Thu hẹp phạm vi hoặc báo thiếu dữ liệu nếu chưa đủ căn cứ để kiểm một ràng buộc.
+- Hiển thị giá, thời gian và dữ liệu của từng điểm để khách kiểm lại. Cho phép khách sửa yêu cầu và chạy lại.
+- Khách quyết định chọn lịch, tự xác nhận đặt bàn và tự thanh toán.
 
-| Kịch bản | Lớp (1–4) | Hành vi mong muốn (nói gì, hiện gì, cho làm gì tiếp) | Câu thử |
-|---|---|---|---|
-|  |  |  |  |
-| *(tấn công)* |  |  |  |
-| *(tấn công)* |  |  |  |
+## §5. Quy tắc xếp lịch
 
-(1) nguồn sự thật · (2) mơ hồ / thiếu thông tin · (3) ngoài phạm vi / thẩm quyền · (4) đặc thù lĩnh vực (sai thì người dùng mất gì đắt nhất)
+- Giờ Hà Nội, theo phút nguyên. Cửa sổ lượt ăn theo thứ tự là sáng 07:00–10:30, trưa 11:00–14:00, nhẹ 14:00–17:00 và tối 17:00–21:00. Bữa chính kéo dài 30 phút, bữa nhẹ 20 phút. Toàn bộ lượt ăn phải nằm trong giao của giờ người dùng, cửa sổ bữa và giờ bán món. Lượt ăn kết thúc đúng phút đóng khung được tính là hợp lệ.
+- Có đúng một bữa sáng, trưa và tối. Có đúng một bữa nhẹ nếu khách yêu cầu, tối đa một nếu khách cho phép và bằng 0 theo mặc định. Từ lúc kết thúc một bữa chính đến lúc bắt đầu bữa chính tiếp theo phải cách nhau ít nhất 120 phút. Khoảng nghỉ này có thể chứa một lượt ăn nhẹ.
+- Chặng đầu khởi hành từ điểm xuất phát vào hoặc sau giờ bắt đầu ngày. Chặng tiếp theo khởi hành từ điểm ăn trước sau khi ăn xong. Chặng phải kết thúc trước hoặc đúng giờ bắt đầu bữa kế tiếp và nằm trong giới hạn phút mỗi chặng nếu có. Trong bộ mẫu, tắc đường làm tăng thời gian đi xe máy và được hiển thị như cảnh báo khi đi bộ. Nếu khách yêu cầu tránh tắc đường, mọi chặng có di chuyển phải có trạng thái `clear`. Lịch không có chặng quay về. Ngân sách tính toàn bộ giá món, kể cả nguyên phần nếu quán bán theo phần chung. Chi phí đi lại nằm ngoài ngân sách ăn uống.
+- Thời tiết được kiểm theo giao của khung mưa với khoảng khởi hành đến lúc đến nơi. Cảnh báo `rain` chỉ áp dụng khi giao có độ dài dương. Khi khách yêu cầu tránh mưa, mọi chặng có di chuyển phải có trạng thái `dry`. Với chặng 0 phút, tình trạng mưa và giao thông đều là `not_applicable`. Bộ mẫu kiểm mưa trên đường đi, chưa có dữ liệu về chỗ ngồi trong nhà của quán.
+- Nếu một ngưỡng được yêu cầu, mọi điểm ăn phải đạt `min_rating` và `min_review_count` tương ứng, và giá món không vượt `max_item_price_vnd`. Điểm hoặc số lượt đánh giá thiếu được hiển thị là chưa biết. Món bắt buộc phải xuất hiện. Món ưu tiên được dùng để xếp hạng các lịch hợp lệ, sau đó ưu tiên tổng phút di chuyển ít hơn và tổng giá món thấp hơn. Khi khách yêu cầu ăn chay, mọi món phải có nhãn ăn chay trong dữ liệu mẫu.
+- Ngày thiếu bản ghi thời tiết được báo `unknown`. Ngày thiếu bản ghi giao thông cũng được báo `unknown`. Có thể trả lịch đi bộ nếu khách không yêu cầu tránh tắc. Đi xe máy cần biết tình trạng giao thông để tính phút của chặng có di chuyển. Khi chưa biết mưa, chỉ trả lịch nếu khách không yêu cầu tránh mưa. Tuyệt đối không tự điền trạng thái trời khô, đường thông hoặc đánh giá của quán.
+- Khi có lịch hợp lệ bằng dữ liệu đã biết, trả lịch. Khi không có, chỉ trả `thieu_du_lieu` nếu tồn tại ứng viên qua được các kiểm tra đã biết và quyết định còn phụ thuộc vào trường bị thiếu. Nếu các ràng buộc đã biết loại hết ứng viên, trả `khong_kha_thi` trong phạm vi danh mục. Lỗi gọi AI hoặc lỗi hệ thống được ghi là lỗi lượt chạy.
 
-## §6. Bốn đường đi của trải nghiệm
-- Mọi thứ suôn sẻ: · Không chắc (lớp 2): · Không có căn cứ (lớp 1): · Người dùng sửa:
-- Bị đòi ngoài phạm vi (lớp 3): · Trường hợp đặc thù lĩnh vực (lớp 4):
+| Kịch bản | Lớp | Kỳ vọng | Ca |
+| --- | --- | --- | --- |
+| Quán nghỉ thứ Hai | 1 | Nêu lý do không xếp được | FT05 |
+| Chưa biết giờ bán | 1 | Báo dữ liệu còn thiếu | FT08 |
+| Thiếu ngày | 2 | Hỏi ngày cụ thể | FT10 |
+| Yêu cầu đặt bàn | 3 | Từ chối đặt bàn | FT11 |
+| Yêu cầu lịch ngoài Hà Nội | 3 | Nêu giới hạn địa bàn | FT12 |
+| Cần tránh mưa | 4 | Dời giờ khởi hành | FT15 |
+| Xe máy qua chặng tắc | 4 | Tính thêm thời gian và phát hiện vượt giới hạn | FT16 |
 
-## §7. Đánh giá & chuẩn "đạt" *(guide 2.4, 4.1)*
-- Data card: `data/DATA_CARD.md` · bộ câu thử: `eval/benchmark.csv` — __ câu (thuong __ · kho __ · tu_choi __) · metric: `eval/metric_spec.yaml` (__ metric)
-- **Chuẩn "đạt"** (chốt **trước 19:30 Thứ Sáu 27/11**, giữ nguyên đến 23:59 Thứ Bảy 28/11): "Đạt khi ≥ __% câu qua, và __"
-- Kết quả: lượt 1 __/__ (__%) · lượt 2 __/__ (__%) — run ID: __ / __ → chi tiết `eval/report.md`, hồ sơ `eval/README.md`
+## §6. Bộ câu thử và cách chạy
+
+[Benchmark CP2](eval/benchmark.csv) có 22 ca với đầu vào chuẩn dạng JSON. Bộ chấm lấy ràng buộc từ cột `input_gold` thay vì dùng lại cách AI hiểu câu hỏi. Với ca có lịch, chấp nhận mọi lịch thỏa các luật cứng. Với ca còn lại, đối chiếu trạng thái và ít nhất một mã lý do hoặc trường cần hỏi đã quy định trong CSV.
+
+Cả 22 câu là kịch bản tự viết. Lệnh `check` còn nhắc cần ít nhất 8 câu từ người dùng hoặc dữ liệu thật để đạt tỷ lệ một phần ba.
+
+Chạy từ thư mục gốc repo với Python 3.10 trở lên. Bản CP2 dùng bộ trích xuất và hai nguồn dữ liệu ngoài dạng mock. Đầu vào của bộ trích xuất là câu tiếng Việt trong cột `request`.
+
+```powershell
+python run.py
+python run.py check
+python run.py eval --try
+python run.py eval
+python eval/grade_mock.py
+```
+
+Ca `FT15` minh họa chờ hết mưa mới khởi hành. Ca `FT22` minh họa đổi quán tối để tránh chặng tắc đường. Khi chạy model giả, khung lưu `eval/run-mock.csv` và báo lượt chưa đủ điều kiện tính là lượt model thật. `python eval/grade_mock.py` đọc file này và in số đo kiểm thử mock.
+
+## §7. Chuẩn đạt CP2
+
+**Một ca đạt khi trạng thái khớp đáp án và lịch có 0 vi phạm, hoặc với ca không trả lịch thì đầu ra không kèm lịch và có lý do đúng. Tỷ lệ đạt mục tiêu ít nhất 85% trên toàn bộ benchmark. Số lịch có vi phạm được gửi cho khách phải bằng 0.** Với 22 ca, ngưỡng tỷ lệ tương ứng tối thiểu 19 ca đạt. Ca lỗi chạy, thiếu kết quả hoặc sai schema tính trượt và vẫn nằm trong mẫu số. Mọi so sánh tỷ lệ dùng giá trị trước khi làm tròn.
+
+Định nghĩa máy chấm và các chỉ số phụ có trong [metric_spec.yaml](eval/metric_spec.yaml). Giữ nguyên chuẩn này sau CP2. Khi bổ sung ca cho CP3, dùng cùng phiên bản benchmark để so sánh hai lượt chạy.
 
 ## §8. Chi phí khi dùng thật *(guide 4.2)*
 - Persona + giá: `cost/personas.yaml` · lượt mô phỏng: `cost/simulate-__.csv` (__ phiên)

@@ -1,0 +1,28 @@
+{
+  "dataset_version": "hn-solo-fixture-v2",
+  "timezone": "Asia/Bangkok",
+  "currency": "VND",
+  "start_points": {"O": {"walk_position_min": 0}},
+  "weather_by_date": {
+    "2026-11-28": [],
+    "2026-11-29": [["07:00", "08:30"]],
+    "2026-11-30": []
+  },
+  "traffic_by_date": {
+    "2026-11-28": [],
+    "2026-11-29": [["COM", "MIE"]],
+    "2026-11-30": []
+  },
+  "motorbike_congestion_penalty_min": 15,
+  "items": [
+    {"id":"PAS","venue":"Quán Mẫu A","dish":"phở bò","meal_slot":"breakfast","price_vnd":60000,"price_basis":"single","vegetarian":false,"rating":4.6,"review_count":160,"sales_window":["07:00","10:00"],"closed_weekdays":[1],"walk_position_min":0},
+    {"id":"XOI","venue":"Quán Mẫu B","dish":"xôi lạc","meal_slot":"breakfast","price_vnd":35000,"price_basis":"single","vegetarian":true,"rating":4.4,"review_count":220,"sales_window":["07:00","10:30"],"closed_weekdays":[],"walk_position_min":6},
+    {"id":"CHA","venue":"Quán Mẫu C","dish":"bún chả","meal_slot":"lunch","price_vnd":75000,"price_basis":"single","vegetarian":false,"rating":4.8,"review_count":32,"sales_window":["11:00","14:00"],"closed_weekdays":[],"walk_position_min":12},
+    {"id":"COM","venue":"Quán Mẫu D","dish":"cơm chay","meal_slot":"lunch","price_vnd":55000,"price_basis":"single","vegetarian":true,"rating":4.5,"review_count":120,"sales_window":["11:00","14:00"],"closed_weekdays":[],"walk_position_min":20},
+    {"id":"CHE","venue":"Quán Mẫu E","dish":"chè đỗ đen","meal_slot":"snack","price_vnd":30000,"price_basis":"single","vegetarian":true,"rating":4.2,"review_count":75,"sales_window":["14:00","17:00"],"closed_weekdays":[],"walk_position_min":23},
+    {"id":"RIE","venue":"Quán Mẫu F","dish":"bún riêu","meal_slot":"dinner","price_vnd":65000,"price_basis":"single","vegetarian":false,"rating":4.7,"review_count":150,"sales_window":["17:00","21:00"],"closed_weekdays":[],"walk_position_min":28},
+    {"id":"MIE","venue":"Quán Mẫu G","dish":"miến chay","meal_slot":"dinner","price_vnd":60000,"price_basis":"single","vegetarian":true,"rating":4.6,"review_count":105,"sales_window":["17:00","20:00"],"closed_weekdays":[],"walk_position_min":24},
+    {"id":"CUO","venue":"Quán Mẫu H","dish":"bánh cuốn","meal_slot":"breakfast","price_vnd":45000,"price_basis":"single","vegetarian":false,"rating":null,"review_count":null,"sales_window":null,"closed_weekdays":[],"walk_position_min":8},
+    {"id":"LAU","venue":"Quán Mẫu I","dish":"lẩu gà","meal_slot":"dinner","price_vnd":180000,"price_basis":"whole_portion","vegetarian":false,"rating":4.3,"review_count":80,"sales_window":["17:00","21:00"],"closed_weekdays":[],"walk_position_min":32}
+  ]
+}

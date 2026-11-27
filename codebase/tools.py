@@ -1,18 +1,38 @@
-"""Công cụ của bài toán — NHÓM VIẾT. Điền ở guide bước 2.2 (thiết kế) và 3.2 (code).
+"""Nguồn dữ liệu và kiểm tra chỉ đọc cho foodtour COLOR."""
 
-Mỗi công cụ là một hàm Python có @tool. Docstring ghi đúng 4 ý như sơ đồ ở spec.md §4:
-    tên · input · output · có tác động ra ngoài không (gửi tin, sửa dữ liệu, chấm điểm…)
-Khung tự ghi mỗi lần gọi công cụ vào trace (tên, input, output rút gọn, thời gian, lỗi).
+import json
+from functools import lru_cache
+from pathlib import Path
 
-Số công cụ, kiểu công cụ do thiết kế của nhóm quyết định — có bài chỉ cần một công cụ tra cứu.
-Công cụ có tác động ra ngoài: KHÔNG tự làm. Trả về bản nháp chờ người duyệt (guide bước 2.2, "chỗ người duyệt").
-Dữ liệu công cụ đọc (bài mẫu, thông báo mẫu, lịch…): để trong data/ và mô tả ở data/DATA_CARD.md.
-"""
-from tracing import tool, TOOLS  # noqa: F401  (TOOLS: danh sách công cụ đã đăng ký, dùng khi viết vòng lặp agent)
+from tracing import tool
+
+
+@lru_cache(maxsize=1)
+def fixture():
+    path = Path(__file__).resolve().parents[1] / "data" / "hn-solo-fixture-v2.json"
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 @tool
-def search_example(query: str) -> list:
-    """(ví dụ — thay bằng công cụ của nhóm) Tra dữ liệu mẫu theo câu hỏi.
-    Input: câu hỏi (str). Output: danh sách đoạn {"code", "text"}. Không tác động ra ngoài."""
-    return [{"code": "VD-1", "text": "(ví dụ) đoạn dữ liệu giả — thay bằng dữ liệu thật của bài toán"}]
+def tra_danh_muc():
+    """Tra danh mục · phiên bản cố định · món, giờ bán, giá, đánh giá, vị trí · chỉ đọc."""
+    data = fixture()
+    return {key: data[key] for key in ("dataset_version", "items", "start_points", "motorbike_congestion_penalty_min")}
+
+
+@tool
+def tra_thoi_tiet(day):
+    """Tra dự báo mock · ngày ISO tại Hà Nội · khung giờ mưa hoặc None · chỉ đọc."""
+    return fixture()["weather_by_date"].get(day)
+
+
+@tool
+def tra_giao_thong(day):
+    """Tra giao thông mock · ngày ISO tại Hà Nội · tuyến tắc hoặc None · chỉ đọc."""
+    return fixture()["traffic_by_date"].get(day)
+
+
+@tool
+def kiem_lich_trinh(tour, query, itinerary):
+    """Kiểm lịch · bộ dữ liệu, ràng buộc và đầu ra · danh sách lý do lỗi · chỉ đọc."""
+    return tour.validate(query, itinerary)
