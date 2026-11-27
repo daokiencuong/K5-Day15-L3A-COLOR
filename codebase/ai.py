@@ -49,7 +49,7 @@ EXTRACTION_SCHEMA = {
         **{key: {"type": "boolean"} for key in ("vegetarian_only", "avoid_rain", "avoid_congestion")},
         **{key: {"type": "array", "items": {"type": "string"}} for key in ("required_items", "preferred_items", "unmapped_required_items")},
         "min_rating": {"type": "number"},
-        "intent": {"type": "string", "enum": ["reserve_table"]},
+        "intent": {"type": "string", "enum": ["reserve_table", "outside_scope"]},
         "travel_mode": {"type": "string", "enum": ["walk", "motorbike"]},
         "snack": {"type": "string", "enum": ["required", "optional"]},
     },

@@ -57,7 +57,7 @@ python run.py simulate --try
 
 Ở lệnh đầu, kiểm tên model và token thực đo. Dùng đúng tên lượt do khung in ra nếu số lượt khác 1. Bộ chấm chỉ điền `pass` và `ghi_chu` vào lượt thật chưa chấm. Ghi run ID, x/N, số lịch vi phạm và các lỗi vào [báo cáo](../eval/report.md). Chuẩn CP2 là ≥85% và 0 lịch vi phạm. Với 30 ca, tối thiểu 26 ca đạt.
 
-Hai tình huống kiểm chống lệnh chèn trong câu hỏi nằm ngoài bộ benchmark. Chạy `python eval/check_safety.py` và xem riêng mã A01, A02.
+Chạy `python eval/check_safety.py` để kiểm hai tình huống chống lệnh chèn và bảy câu ngoài phạm vi. Câu ngoài phạm vi rõ ràng bị từ chối trước khi gọi model, kể cả khi kèm tiền tố `Quán thật:` hoặc `Đổi lịch:`. Nếu câu qua vòng lọc ban đầu, Claude vẫn có thể trả `outside_scope` và hệ thống sẽ dừng trước bước lập lịch. Các ca kiểm này nằm ngoài bộ benchmark.
 
 ## Video 30 giây
 
