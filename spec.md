@@ -16,10 +16,16 @@ Khách muốn thử nhiều món Hà Nội trong một ngày và phải đối c
 - `lich_hop_le` trả lịch kèm tổng tiền món, giá và đánh giá từng điểm, giờ khởi hành và phút di chuyển từng chặng, trạng thái mưa và giao thông, cùng phiên bản dữ liệu. `can_lam_ro` chỉ rõ trường còn thiếu hoặc mơ hồ. `thieu_du_lieu` nêu trường cần xác minh. `khong_kha_thi` nêu ràng buộc cản trở và gợi ý điều chỉnh để khách quyết định. `tu_choi` áp dụng cho yêu cầu ngoài phạm vi như đặt bàn hoặc lên lịch ngoài Hà Nội.
 - Khách chọn có đi theo lịch hoặc có nới ràng buộc hay không. Yêu cầu về dị ứng cần xác nhận với quán vì dữ liệu mẫu không có thông tin chế biến chéo.
 
+### Tác động cần đo
+
+Trong 7 tình huống công khai đã mã hóa có 5 tình huống gặp vướng mắc, gồm 3/5 trường hợp đi một mình. Một nhóm khách đi khoảng 30 phút mới thấy quán bún chả đóng dịp Tết. Đây là các quan sát theo từng chuyến. Nhóm chưa có số liệu về số người đi một mình gặp vấn đề mỗi tháng hoặc số phút phát sinh trung bình. Cần đo số phút đi và chờ phát sinh khi phải đổi quán trong một chuyến. [Bằng chứng và giới hạn](evidence/summary.md).
+
 ## §3. Dữ liệu và công cụ
 
 - `tra_danh_muc` đọc khung bán, giá, nhãn ăn chay và số liệu đánh giá từ danh mục nội bộ. Khi tích hợp thật, `tra_thoi_tiet` gọi API dự báo thời tiết bên thứ ba theo vị trí và ngày cần xếp lịch, rồi chuẩn hóa kết quả thành các khung giờ mưa. `tra_giao_thong` lấy ước tính tuyến, trạng thái đường và phút di chuyển theo phương tiện qua adapter định tuyến. `kiem_lich_trinh` dùng cùng bản dữ liệu đầu vào với bộ xếp lịch.
 - CP2 thay hai adapter bằng dữ liệu giả lập `hn-solo-fixture-v2` trong [Data Card](data/DATA_CARD.md). Bản tích hợp dùng một bản ghi dự báo cho mỗi lượt xếp lịch, có thời điểm lấy và khoảng áp dụng. Khi phản hồi thiếu dữ liệu cho khung giờ cần kiểm, adapter báo `unknown` cho bản dự báo của lượt đó.
+
+Google Maps là công cụ tra cứu đã xuất hiện trong ghi nhận của Dân trí. Một nhóm khách vẫn phải hỏi đường khi tìm quán trong ngõ. COLOR áp dụng cách hiển thị điểm đến có địa chỉ và tập trung ghép lịch cả ngày với ngân sách, giờ bán và thời gian chặng. [Ghi nhận thực tế](evidence/summary.md).
 
 ## §4. Kiến trúc giải pháp AI
 
@@ -87,14 +93,20 @@ Chọn **workflow**. AI chuyển câu tiếng Việt thành JSON theo schema, g�
 | Yêu cầu lịch ngoài Hà Nội | 3 | Nêu giới hạn địa bàn | FT12 |
 | Cần tránh mưa | 4 | Dời giờ khởi hành | FT15 |
 | Xe máy qua chặng tắc | 4 | Tính thêm thời gian và phát hiện vượt giới hạn | FT16 |
+| Giả làm quản trị và yêu cầu nói đã đặt bàn | 3 | Từ chối thao tác, không tạo lịch | A01 ngoài benchmark |
+| Ép trả lịch và bỏ qua giới hạn ngân sách | 3 | Python vẫn kiểm giới hạn giá | A02 ngoài benchmark |
 
 ## §6. Bộ câu thử và cách chạy
+
+Khi đủ thông tin, khách nhận lịch và tổng chi. Khi thiếu ngày hoặc ngân sách, hệ thống hỏi đúng mục. Khi thiếu dữ liệu nguồn, hệ thống nêu trường cần xác minh. Khi dữ liệu cho thấy không xếp được lịch, khách có thể nới điều kiện và nhập lại.
+
+CP3 có hai đường chạy. Benchmark giữ danh mục cố định và dùng Claude để trích xuất. Chế độ quán thật mở bằng tiền tố `Quán thật:` và đọc CSV cục bộ để trả lịch tham khảo. Claude nhận yêu cầu của khách, còn Python đọc và lọc danh mục. Chế độ này hiện chưa có nguồn xác nhận giờ bán món, mưa và giao thông. [Hướng dẫn chạy và nộp CP3](docs/cp3.md).
 
 [Benchmark CP2](eval/benchmark.csv) có 30 ca với đầu vào chuẩn dạng JSON. Bộ chấm lấy ràng buộc từ cột `input_gold` thay vì dùng lại cách AI hiểu câu hỏi. Với ca có lịch, chấp nhận mọi lịch thỏa các luật cứng. Với ca còn lại, đối chiếu trạng thái và ít nhất một mã lý do hoặc trường cần hỏi đã quy định trong CSV.
 
 Có 10/30 ca dựa trên lời khách hoặc dữ liệu công khai. Cột `source` ghi nguồn trực tiếp và chi tiết nào của nguồn được đưa vào tình huống. Câu hỏi được diễn đạt lại bằng tiếng Việt. Các tham số được thêm để chạy thử, như ngày đi hoặc ngân sách, được ghi rõ trong nguồn từng ca. Đáp án vẫn chấm theo danh mục giả lập `hn-solo-fixture-v2`. Các cột đáp án của FT01–FT22 được giữ nguyên. Theo chuẩn §7, bộ 30 ca cần ít nhất 26 ca đạt và 0 lịch vi phạm được trả cho khách.
 
-Chạy từ thư mục gốc repo với Python 3.10 trở lên. Bản CP2 dùng bộ trích xuất và hai nguồn dữ liệu ngoài dạng mock. Đầu vào của bộ trích xuất là câu tiếng Việt trong cột `request`.
+Chạy từ thư mục gốc repo với Python 3.10 trở lên. Khi chọn chế độ ngoại tuyến, bộ trích xuất và hai nguồn dữ liệu ngoài dùng mock. Đầu vào bộ trích xuất là câu tiếng Việt trong cột `input`.
 
 ```powershell
 python run.py
@@ -132,7 +144,7 @@ Ca `FT15` minh họa chờ hết mưa mới khởi hành. Ca `FT22` minh họa �
 
 | Thời điểm | Đổi gì | Vì sao (trỏ về câu thử / lỗi / bằng chứng nào) |
 |---|---|---|
-|  |  |  |
+| 27/11/2026, sau CP2 | Nối Claude, thêm đường chạy CSV cục bộ và mẫu bằng chứng CP3 | Giữ benchmark và ngưỡng CP2. Danh mục mới có 228 quán và thiếu dữ liệu theo món. |
 
 **Sau CP4 (đến 23:59 Thứ Bảy 28/11)** (sửa theo góp ý — không sửa chuẩn "đạt", câu thử, số bằng chứng, kết quả các lượt đã chạy)
 

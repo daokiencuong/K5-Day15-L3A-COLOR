@@ -6,6 +6,8 @@
 
 ## 1. Kết quả
 
+Kiểm thử CP3 ngoại tuyến đạt 30/30 ca, 0 lịch vi phạm. Khung ghi `run-mock.csv` với model `fake` và token bằng 0. Bảng dưới dành cho lượt Anthropic thật, hiện chờ key.
+
 | Lượt | Run ID | Đạt / tổng | % | thuong | kho | tu_choi | So với chuẩn "đạt" |
 |---|---|---|---|---|---|---|---|
 | 1 | | __/__ | | __/__ | __/__ | __/__ | đạt / chưa |

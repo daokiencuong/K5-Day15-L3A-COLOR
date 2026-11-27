@@ -1,0 +1,42 @@
+# Chạy và nộp CP3 · COLOR
+
+| Hạng mục | Tình trạng |
+| --- | --- |
+| Bằng chứng vấn đề người dùng | [7 tình huống công khai, 5 trích dẫn có vướng mắc](../evidence/summary.md). Mẫu thuận tiện. |
+| Benchmark | 30 ca gồm 25 ca khó, 2 ca từ chối và 10 ca gắn nguồn người dùng hoặc dữ liệu thật. |
+| Spec và thẻ dữ liệu | [Spec §0–§7](../spec.md) và [Data Card](../data/DATA_CARD.md). |
+| Lượt 1 model thật và run ID | Claude đã được nối ở cấp code. Chờ key Anthropic để gọi thật và đo token. |
+| Video 30 giây và link cho BTC | Chờ một lượt terminal gọi Claude thật. |
+
+## Chạy terminal
+
+Điền `ANTHROPIC_API_KEY` vào `.env` cục bộ hoặc biến môi trường. `.env.example` có mẫu cấu hình. Chọn `MODEL_PROVIDER=fake` nếu cần chạy offline. Giữ `.env` ngoài Git.
+
+```powershell
+python run.py check
+python run.py
+```
+
+Để thử danh mục quán cào, đặt `FOODTOUR_CSV` bằng đường dẫn CSV và nhập `Quán thật: Ngày 28/11/2026 đi bộ ở Hà Nội, xếp cho mình ba bữa trong 350.000 đồng.` Terminal sẽ ghi rõ phạm vi của lịch tham khảo. Nhập yêu cầu thông thường để chạy danh mục cố định. Tệp CSV gốc nằm cục bộ.
+
+## Đo lượt 1
+
+```powershell
+python run.py eval --try
+python run.py eval
+python eval/grade_mock.py eval/run-1.csv --write
+python run.py score eval/run-1.csv
+python run.py simulate --try
+```
+
+Ở lệnh đầu, kiểm tên model và token thực đo. Dùng đúng tên lượt do khung in ra nếu số lượt khác 1. Bộ chấm chỉ điền `pass` và `ghi_chu` vào lượt thật chưa chấm. Ghi run ID, x/N, số lịch vi phạm và các lỗi vào [báo cáo](../eval/report.md). Chuẩn CP2 là ≥85% và 0 lịch vi phạm. Với 30 ca, tối thiểu 26 ca đạt.
+
+Hai tình huống kiểm chống lệnh chèn trong câu hỏi nằm ngoài bộ benchmark. Chạy `python eval/check_safety.py` và xem riêng mã A01, A02.
+
+## Video 30 giây
+
+- 0–5 giây. Mở `python run.py` rồi nhập một yêu cầu đi bộ tránh mưa.
+- 5–20 giây. Hiện giờ xuất phát, lịch ba bữa, tiền và trạng thái từng chặng trên terminal.
+- 20–30 giây. Hiện tên Claude, số lần gọi model và token thực đo. Nếu dùng danh mục cố định, ghi rõ dữ liệu quán, tuyến và thời tiết là mock.
+
+Khi có video, đặt YouTube không công khai hoặc Google Drive cho bất kỳ ai có link theo hướng dẫn nộp, rồi mở thử bằng cửa sổ ẩn danh. Chỉ quay terminal của ứng dụng.
