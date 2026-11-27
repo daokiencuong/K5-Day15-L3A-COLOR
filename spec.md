@@ -8,7 +8,7 @@ Một khách đi Hà Nội một mình muốn có lịch ăn sáng, trưa, tối
 
 ## §1. Bài toán người dùng
 
-Khách muốn thử nhiều món Hà Nội trong một ngày và phải đối chiếu giờ bán từng món, giá suất một người và thời gian đi giữa các quán. Nhóm cần xác minh tần suất khách phải đổi lịch và số phút hoặc số tiền phát sinh qua review hoặc phỏng vấn về chuyến đi thực tế. Chưa có số liệu đã xác minh trong bản CP2 này. Xem [tiến độ bằng chứng](evidence/summary.md).
+Khách muốn thử nhiều món Hà Nội trong một ngày và phải đối chiếu giờ bán từng món, giá suất một người và thời gian đi giữa các quán. Nguồn công khai ghi nhận một khách đi một mình chờ khoảng 30 phút rồi hủy món và một nhóm khách lần đầu mất khoảng 30 phút tìm quán. Nhóm cần xác minh tần suất và mức tác động đối với khách đi một mình. Xem [tiến độ bằng chứng](evidence/summary.md).
 
 ## §2. Đầu vào và kết quả
 
@@ -90,9 +90,9 @@ Chọn **workflow**. AI chuyển câu tiếng Việt thành JSON theo schema, g�
 
 ## §6. Bộ câu thử và cách chạy
 
-[Benchmark CP2](eval/benchmark.csv) có 22 ca với đầu vào chuẩn dạng JSON. Bộ chấm lấy ràng buộc từ cột `input_gold` thay vì dùng lại cách AI hiểu câu hỏi. Với ca có lịch, chấp nhận mọi lịch thỏa các luật cứng. Với ca còn lại, đối chiếu trạng thái và ít nhất một mã lý do hoặc trường cần hỏi đã quy định trong CSV.
+[Benchmark CP2](eval/benchmark.csv) có 30 ca với đầu vào chuẩn dạng JSON. Bộ chấm lấy ràng buộc từ cột `input_gold` thay vì dùng lại cách AI hiểu câu hỏi. Với ca có lịch, chấp nhận mọi lịch thỏa các luật cứng. Với ca còn lại, đối chiếu trạng thái và ít nhất một mã lý do hoặc trường cần hỏi đã quy định trong CSV.
 
-Cả 22 câu là kịch bản tự viết. Lệnh `check` còn nhắc cần ít nhất 8 câu từ người dùng hoặc dữ liệu thật để đạt tỷ lệ một phần ba.
+Có 10/30 ca dựa trên lời khách hoặc dữ liệu công khai. Cột `source` ghi nguồn trực tiếp và chi tiết nào của nguồn được đưa vào tình huống. Câu hỏi được diễn đạt lại bằng tiếng Việt. Các tham số được thêm để chạy thử, như ngày đi hoặc ngân sách, được ghi rõ trong nguồn từng ca. Đáp án vẫn chấm theo danh mục giả lập `hn-solo-fixture-v2`. Các cột đáp án của FT01–FT22 được giữ nguyên. Theo chuẩn §7, bộ 30 ca cần ít nhất 26 ca đạt và 0 lịch vi phạm được trả cho khách.
 
 Chạy từ thư mục gốc repo với Python 3.10 trở lên. Bản CP2 dùng bộ trích xuất và hai nguồn dữ liệu ngoài dạng mock. Đầu vào của bộ trích xuất là câu tiếng Việt trong cột `request`.
 
