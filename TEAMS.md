@@ -6,15 +6,15 @@
 
 - Tên nhóm: COLOR
 - Lớp: L3A
-- Track:&#x20;
+- Track: C
 - Link repo: [K5-Day15-L3A-COLOR](https://github.com/daokiencuong/K5-Day15-L3A-COLOR)
 
 | STT | Họ và tên         | Mã học viên | Vai trò    | Phần việc chính |
 | --- | ----------------- | ----------- | ---------- | --------------- |
-| 1   | Đào Kiên Cường    | 2A202603396 | Đội trưởng | \_\_\_\_        |
-| 2   | Vũ Xuân Trường    | 2A202603433 | Thành viên | \_\_\_\_        |
-| 3   | Nguyễn Tuấn Quang | 2A202603392 | Thành viên | \_\_\_\_        |
-| 4   | Nguyễn Lâm Hoàng  | 2A202603448 | Thành viên | \_\_\_\_        |
+| 1   | Đào Kiên Cường    | 2A202603396 | Đội trưởng | Điều phối, chốt lát cắt và tổng hợp CP1 |
+| 2   | Vũ Xuân Trường    | 2A202603433 | Thành viên | Tìm hiểu nguồn dữ liệu địa điểm, giờ hoạt động và giá tham khảo |
+| 3   | Nguyễn Tuấn Quang | 2A202603392 | Thành viên | Phỏng vấn khách và tổng hợp painpoint |
+| 4   | Nguyễn Lâm Hoàng  | 2A202603448 | Thành viên | Thiết kế luồng agent và tiêu chí đánh giá |
 
 **Quy tắc điền**
 
