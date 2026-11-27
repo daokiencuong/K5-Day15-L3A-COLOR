@@ -12,11 +12,11 @@ from pathlib import Path
 
 from embeddings import MODEL, relevance
 from foodtour import WINDOWS, clock, minutes, normalized
+from geo import distance_m, distance_to_segment_m, literal_area, resolve_place, within_catalog_area
 
 
 FIELDS = {"name", "price_range", "category", "address", "latitude", "longitude", "google_rating",
           "google_review_count", "opening_time", "closing_time", "operating_days"}
-ORIGIN = (21.0288, 105.8524)  # Reference point at Hoan Kiem Lake.
 SHORTLIST_SIZE = 12
 
 
@@ -41,8 +41,7 @@ def as_venue(row):
         rating, reviews = float(row["google_rating"]), int(row["google_review_count"])
     except ValueError:
         return None
-    if not (0 < low <= high and 1 <= rating <= 5 and reviews >= 0
-            and 20.8 <= point[0] <= 21.3 and 105.55 <= point[1] <= 106):
+    if not (0 < low <= high and 1 <= rating <= 5 and reviews >= 0 and within_catalog_area(point)):
         return None
     if closing == 0 and opening > 0:
         closing = 24 * 60
@@ -67,19 +66,17 @@ def audit(rows):
 
 
 def walk_minutes(source, destination):
-    lat1, lon1, lat2, lon2 = map(math.radians, (*source, *destination))
-    a = math.sin((lat2 - lat1) / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin((lon2 - lon1) / 2) ** 2
-    distance_km = 6371 * 2 * math.asin(min(1, math.sqrt(a)))
-    return math.ceil(distance_km * 1.3 / 4.5 * 60)
+    return math.ceil(distance_m(source, destination) * 1.3 / 4500 * 60)
 
 
-def schedule(slots, venues, query, begins, ends):
-    point, available = ORIGIN, begins
+def schedule(slots, venues, query, begins, ends, origin, destination):
+    point, available = origin, begins
     main_end, itinerary = begins - 120, []
+    leg_limit = query.get("max_travel_leg_min", 10**6)
     for slot, venue in zip(slots, venues):
         kind_start, kind_end = WINDOWS[slot]
         duration = walk_minutes(point, venue["point"])
-        if duration > query.get("max_travel_leg_min", 10**6):
+        if duration > leg_limit:
             return None
         meal_start = max(available + duration, kind_start, venue["opening"])
         if slot != "snack":
@@ -95,7 +92,10 @@ def schedule(slots, venues, query, begins, ends):
             "walk_estimate_min": duration, "leg_departure_time": clock(meal_start - duration),
         })
         point, available = venue["point"], finish
-    return itinerary
+    final_walk = walk_minutes(point, destination) if destination is not None else 0
+    if final_walk > leg_limit or available + final_walk > ends:
+        return None
+    return itinerary, final_walk, available + final_walk
 
 
 def document(venue):
@@ -131,14 +131,37 @@ def plan_listings(query, rows, request):
         return result("thieu_du_lieu", "CSV chưa có thực đơn, giờ bán từng món hoặc xác nhận suất ăn chay.")
     if query.get("avoid_rain") or query.get("avoid_congestion") or query.get("travel_mode", "walk") != "walk":
         return result("thieu_du_lieu", "Chế độ quán thật chưa có dự báo mưa và giao thông theo tuyến.")
-    if normalized(query.get("start_point", "O")) not in {"o", "ho guom", "ho hoan kiem"}:
-        return result("thieu_du_lieu", "Chế độ này mới dùng điểm xuất phát tham chiếu ở Hồ Hoàn Kiếm.")
+    explicit_area, mentions_radius = literal_area(request)
+    query = {**query, **explicit_area}
+    radius = query.get("radius_m")
+    if (mentions_radius and radius is None) or (radius is not None and (type(radius) is not int or radius <= 0)):
+        return result("can_lam_ro", "Bạn muốn tìm trong bao nhiêu mét hoặc kilomet?")
+    if query.get("area_center") and radius is None:
+        return result("can_lam_ro", "Bạn muốn bán kính bao nhiêu quanh điểm đã chọn?")
+
+    all_venues = [venue for row in rows if (venue := as_venue(row)) is not None]
+    origin = resolve_place(query.get("start_point") or query.get("area_center") or "O", all_venues)
+    destination = resolve_place(query["end_point"], all_venues) if query.get("end_point") else None
+    center = resolve_place(query["area_center"], all_venues) if query.get("area_center") else None
+    if not origin or (query.get("end_point") and not destination) or (query.get("area_center") and not center):
+        return result("can_lam_ro", "Chưa xác định được địa điểm. Hãy nhập tên địa điểm có trong danh mục hoặc tọa độ vĩ độ, kinh độ.")
 
     slots = ("breakfast", "lunch", "snack", "dinner") if query.get("snack") == "required" else ("breakfast", "lunch", "dinner")
-    listings = [venue for row in rows if (venue := as_venue(row)) is not None and venue["category"]]
+    listings = [venue for venue in all_venues if venue["category"]]
     venues = [venue for venue in listings if venue["rating"] >= query.get("min_rating", 1)
               and venue["review_count"] >= query.get("min_review_count", 0)
               and venue["price_range_vnd"][1] <= query.get("max_item_price_vnd", budget)]
+    search_area = None
+    area_distances = {}
+    if radius is not None:
+        if destination and center is None:
+            search_area = {"kind": "straight_segment_buffer", "radius_m": radius, "from": origin[0], "to": destination[0]}
+            area_distances = {document(venue): distance_to_segment_m(venue["point"], origin[1], destination[1]) for venue in venues}
+        else:
+            center = center or origin
+            search_area = {"kind": "radius", "radius_m": radius, "center": center[0]}
+            area_distances = {document(venue): distance_m(venue["point"], center[1]) for venue in venues}
+        venues = [venue for venue in venues if area_distances[document(venue)] <= radius]
     preference = query.get("semantic_preference") or re.split(r"\b(?:ưu tiên|thích|muốn thử)\s+", request, maxsplit=1, flags=re.IGNORECASE)[-1]
     preference = canonical_preference(preference, listings)
     similarities = relevance([document(venue) for venue in listings], preference) if venues else {}
@@ -147,7 +170,7 @@ def plan_listings(query, rows, request):
         start, end = WINDOWS[slot]
         duration = 20 if slot == "snack" else 30
         possible = [venue for venue in venues if max(start, begins, venue["opening"]) + duration <= min(end, ends, venue["closing"])]
-        by_price = sorted(possible, key=lambda v: (v["price_range_vnd"][1], walk_minutes(ORIGIN, v["point"]), -v["review_count"], v["venue"]))
+        by_price = sorted(possible, key=lambda v: (v["price_range_vnd"][1], walk_minutes(origin[1], v["point"]), -v["review_count"], v["venue"]))
         by_relevance = sorted(possible, key=lambda v: -similarities[document(v)])
         shortlist = {document(venue): venue for venue in by_relevance[:SHORTLIST_SIZE // 2] + by_price[:SHORTLIST_SIZE]}
         candidates.append(list(shortlist.values())[:SHORTLIST_SIZE])
@@ -159,19 +182,24 @@ def plan_listings(query, rows, request):
         upper = sum(venue["price_range_vnd"][1] for venue in selection)
         if upper > budget:
             continue
-        itinerary = schedule(slots, selection, query, begins, ends)
-        if itinerary:
+        scheduled = schedule(slots, selection, query, begins, ends, origin[1], destination[1] if destination else None)
+        if scheduled:
+            itinerary, final_walk, arrival = scheduled
+            if search_area:
+                for leg, venue in zip(itinerary, selection):
+                    leg["distance_to_search_area_reference_m"] = round(area_distances[document(venue)], 1)
             relevance_total = sum(similarities[document(venue)] for venue in selection)
-            score = (-relevance_total, sum(leg["walk_estimate_min"] for leg in itinerary), upper)
+            score = (-relevance_total, sum(leg["walk_estimate_min"] for leg in itinerary) + final_walk, upper)
             if best is None or score < best[0]:
-                best = score, itinerary
+                best = score, itinerary, final_walk, arrival
     if best is None:
-        return result("khong_tim_duoc_lich_tham_khao", "Danh sách rút gọn chưa có lịch phù hợp với dữ liệu và ngân sách hiện tại.")
-    (_, walk, upper), itinerary = best
+        return result("khong_tim_duoc_lich_tham_khao", "Chưa tìm được lịch thỏa khu vực, giờ và ngân sách đã chọn.", search_area=search_area)
+    (_, walk, upper), itinerary, final_walk, arrival = best
     lower = sum(item["price_range_vnd"][0] for item in itinerary)
+    end_leg = {"destination": destination[0], "walk_estimate_min": final_walk, "arrival_time_estimate": clock(arrival)} if destination else None
     return result("lich_tham_khao", "Giờ mở quán và khoảng giá lấy từ CSV. Hãy xác nhận giờ bán món và giá suất với quán.",
                   itinerary=itinerary, total_price_range_vnd=[lower, upper], total_walk_estimate_min=walk,
-                  start_point="Hồ Hoàn Kiếm", weather_status="unknown", traffic_status="unknown",
+                  start_point=origin[0], end_leg=end_leg, search_area=search_area, weather_status="unknown", traffic_status="unknown",
                   embedding_model=MODEL)
 
 

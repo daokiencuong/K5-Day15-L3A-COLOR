@@ -19,6 +19,13 @@ python run.py
 
 Để thử danh mục quán cào, chạy `python -m pip install -r requirements.txt`, đặt `FOODTOUR_CSV` bằng đường dẫn CSV, rồi nhập `Quán thật: Ngày 28/11/2026 đi bộ ở Hà Nội, xếp ba bữa trong 350.000 đồng, ưu tiên quán món Hàn.` Lần đầu FastEmbed tải MiniLM đa ngôn ngữ. Tên quán, loại quán và địa chỉ được nhúng cục bộ rồi so độ tương đồng cosine với yêu cầu. Python lọc giờ, giá, rating và số lượt review khi lập lịch. Nhập yêu cầu thông thường để chạy danh mục benchmark. [Mô hình FastEmbed hỗ trợ](https://qdrant.github.io/fastembed/examples/Supported_Models/).
 
+Ví dụ lọc địa lý trong chế độ `Quán thật:`
+
+- `Ngày 28/11/2026, xếp ba bữa ở Hà Nội với 350.000 đồng trong bán kính 1,5 km quanh Hồ Hoàn Kiếm.` Khoảng cách tính từ tâm theo đường chim bay.
+- `Ngày 28/11/2026, xếp ba bữa ở Hà Nội với 350.000 đồng, từ Hồ Hoàn Kiếm đến Nhà hát Lớn, trong bán kính 600 m.` Mỗi quán phải cách đoạn thẳng A–B tối đa 600 m. Lịch cộng cả chặng cuối đến B. Khoảng cách này chỉ là xấp xỉ theo tọa độ, chưa dùng tuyến đường thực tế.
+
+Có thể dùng điểm mốc có sẵn, tên hoặc địa chỉ trùng trong CSV, hoặc nhập tọa độ `vĩ độ, kinh độ`. Hệ thống hỏi lại nếu chưa tìm được điểm. Mốc Nhà hát Lớn lấy từ [Kho dữ liệu Văn hóa số Quốc gia](https://cdt.gov.vn/data/nha-hat-lon-ha-noi).
+
 ## Đo lượt 1
 
 ```powershell

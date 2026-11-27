@@ -102,7 +102,7 @@ Chọn **workflow**. AI chuyển câu tiếng Việt thành JSON theo schema, g�
 
 Khi đủ thông tin, khách nhận lịch và tổng chi. Khi thiếu ngày hoặc ngân sách, hệ thống hỏi đúng mục. Khi thiếu dữ liệu nguồn, hệ thống nêu trường cần xác minh. Khi dữ liệu cho thấy không xếp được lịch, khách có thể nới điều kiện và nhập lại.
 
-CP3 có hai đường chạy. Benchmark giữ danh mục cố định và dùng Claude để trích xuất. Chế độ `Quán thật:` đọc CSV cục bộ, dùng embedding để tìm quán theo ý khách, rồi dùng Python áp giờ, giá và ngân sách khi xếp lịch tham khảo. Claude nhận câu người dùng nhập, còn embedding xử lý tên, loại và địa chỉ quán trên máy. Chế độ này chưa xác nhận giờ bán món, mưa và giao thông. [Hướng dẫn chạy và nộp CP3](docs/cp3.md).
+CP3 có hai đường chạy. Benchmark giữ danh mục cố định và dùng Claude để trích xuất. Chế độ `Quán thật:` đọc CSV cục bộ, dùng embedding để tìm quán theo ý khách, rồi dùng Python áp giờ, giá và ngân sách khi xếp lịch tham khảo. Có thể lọc quán theo bán kính quanh một điểm hoặc theo khoảng cách đến đoạn thẳng A–B, tính cả chặng cuối đến B. Claude nhận câu người dùng nhập, còn embedding xử lý tên, loại và địa chỉ quán trên máy. Chế độ này chưa xác nhận tuyến đường, giờ bán món, mưa và giao thông. [Hướng dẫn chạy và nộp CP3](docs/cp3.md).
 
 [Benchmark CP2](eval/benchmark.csv) có 30 ca với đầu vào chuẩn dạng JSON. Bộ chấm lấy ràng buộc từ cột `input_gold` thay vì dùng lại cách AI hiểu câu hỏi. Với ca có lịch, chấp nhận mọi lịch thỏa các luật cứng. Với ca còn lại, đối chiếu trạng thái và ít nhất một mã lý do hoặc trường cần hỏi đã quy định trong CSV.
 

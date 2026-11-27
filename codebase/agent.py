@@ -27,7 +27,10 @@ def answer(text: str) -> dict:
     prefix, separator, request = text.partition(":")
     if separator and normalized(prefix.strip()) == "quan that":
         reply = call_model(SYSTEM + "\nChế độ quán thật không có mã món. Ghi các món bắt buộc chưa ánh xạ nếu được yêu cầu. "
-                           "Nếu có sở thích về loại quán hay phong cách ăn uống, chỉ ghi cụm từ đó vào semantic_preference.", request.strip())
+                           "Nếu có sở thích về loại quán hay phong cách ăn uống, chỉ ghi cụm từ đó vào semantic_preference. "
+                           "Với địa lý, ghi điểm xuất phát vào start_point, điểm đến vào end_point, tâm của 'quanh X' vào area_center, "
+                           "cự ly khai rõ quy đổi sang mét vào radius_m. Giữ nguyên tên hoặc cặp tọa độ khách viết. "
+                           "Chỉ dùng area_center nếu khách nêu tâm. Cho yêu cầu dọc A đến B, điền start_point và end_point.", request.strip())
         output = lap_lich_quan_tham_khao(json.loads(reply["text"]), request.strip())
         note("dừng: " + output["status"])
         return {"output": json.dumps(output, ensure_ascii=False, indent=2)}
