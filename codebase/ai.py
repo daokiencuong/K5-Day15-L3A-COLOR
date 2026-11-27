@@ -44,7 +44,7 @@ EXTRACTION_SCHEMA = {
     "type": "object",
     "additionalProperties": False,
     "properties": {
-        **{key: {"type": "string"} for key in ("date", "start_time", "end_time", "start_point", "city")},
+        **{key: {"type": "string"} for key in ("date", "start_time", "end_time", "start_point", "city", "semantic_preference")},
         **{key: {"type": "integer"} for key in ("budget_vnd", "max_travel_leg_min", "min_review_count", "max_item_price_vnd")},
         **{key: {"type": "boolean"} for key in ("vegetarian_only", "avoid_rain", "avoid_congestion")},
         **{key: {"type": "array", "items": {"type": "string"}} for key in ("required_items", "preferred_items", "unmapped_required_items")},

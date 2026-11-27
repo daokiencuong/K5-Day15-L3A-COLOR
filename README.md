@@ -1,6 +1,8 @@
 > Đây là khung repo nộp bài. Điền mọi chỗ `____`, giữ nguyên tên các mục. **Mục 0 xoá đi sau khi tạo repo xong.**
 > Giờ, mốc, luật, rubric: xem `README.md`, `02-guide.md`, `03-rubric.md` trong repo đề (bộ đề BTC phát).
 
+Để chạy tìm quán theo embedding trên CSV cục bộ, cài thêm `python -m pip install -r requirements.txt`. Lần đầu cần tải mô hình embedding. Luồng benchmark chạy được bằng thư viện chuẩn. [Hướng dẫn terminal CP3](docs/cp3.md).
+
 # [Tên nhóm] — [Tên lát cắt]
 
 **Thành viên, lớp, track:** xem [TEAMS.md](TEAMS.md). **Điền TEAMS.md đúng format**: khi chấm và đánh giá, BTC quét file này để ghép điểm cho từng người.

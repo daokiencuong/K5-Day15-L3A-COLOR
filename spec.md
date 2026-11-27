@@ -33,6 +33,8 @@ Google Maps là công cụ tra cứu đã xuất hiện trong ghi nhận của D
 flowchart TD
     U[Khách mô tả nhu cầu bằng tiếng Việt] --> L[AI trích xuất ngày, ngân sách, món và ưu tiên]
     L --> S{Code kiểm đầu vào}
+    L -->|Chế độ quán thật| ECSV[Embedding tìm ứng viên từ tên, loại và địa chỉ trong CSV]
+    ECSV --> RCSV[Python lọc giờ quán và ngân sách rồi trả lịch tham khảo]
     S -->|Thiếu hoặc mơ hồ| Q[Hỏi đúng thông tin cần bổ sung]
     S -->|Ngoài phạm vi| X[Trả lời giới hạn hỗ trợ]
     S -->|Đủ thông tin| P[Python tìm lịch và xếp hạng theo ưu tiên]
@@ -100,7 +102,7 @@ Chọn **workflow**. AI chuyển câu tiếng Việt thành JSON theo schema, g�
 
 Khi đủ thông tin, khách nhận lịch và tổng chi. Khi thiếu ngày hoặc ngân sách, hệ thống hỏi đúng mục. Khi thiếu dữ liệu nguồn, hệ thống nêu trường cần xác minh. Khi dữ liệu cho thấy không xếp được lịch, khách có thể nới điều kiện và nhập lại.
 
-CP3 có hai đường chạy. Benchmark giữ danh mục cố định và dùng Claude để trích xuất. Chế độ quán thật mở bằng tiền tố `Quán thật:` và đọc CSV cục bộ để trả lịch tham khảo. Claude nhận yêu cầu của khách, còn Python đọc và lọc danh mục. Chế độ này hiện chưa có nguồn xác nhận giờ bán món, mưa và giao thông. [Hướng dẫn chạy và nộp CP3](docs/cp3.md).
+CP3 có hai đường chạy. Benchmark giữ danh mục cố định và dùng Claude để trích xuất. Chế độ `Quán thật:` đọc CSV cục bộ, dùng embedding để tìm quán theo ý khách, rồi dùng Python áp giờ, giá và ngân sách khi xếp lịch tham khảo. Claude nhận câu người dùng nhập, còn embedding xử lý tên, loại và địa chỉ quán trên máy. Chế độ này chưa xác nhận giờ bán món, mưa và giao thông. [Hướng dẫn chạy và nộp CP3](docs/cp3.md).
 
 [Benchmark CP2](eval/benchmark.csv) có 30 ca với đầu vào chuẩn dạng JSON. Bộ chấm lấy ràng buộc từ cột `input_gold` thay vì dùng lại cách AI hiểu câu hỏi. Với ca có lịch, chấp nhận mọi lịch thỏa các luật cứng. Với ca còn lại, đối chiếu trạng thái và ít nhất một mã lý do hoặc trường cần hỏi đã quy định trong CSV.
 
@@ -145,6 +147,7 @@ Ca `FT15` minh họa chờ hết mưa mới khởi hành. Ca `FT22` minh họa �
 | Thời điểm | Đổi gì | Vì sao (trỏ về câu thử / lỗi / bằng chứng nào) |
 |---|---|---|
 | 27/11/2026, sau CP2 | Nối Claude, thêm đường chạy CSV cục bộ và mẫu bằng chứng CP3 | Giữ benchmark và ngưỡng CP2. Danh mục mới có 228 quán và thiếu dữ liệu theo món. |
+| 27/11/2026, sau CP2 | Thêm embedding cục bộ cho nhánh quán thật | Xếp quán theo mô tả của khách, vẫn dùng trường có cấu trúc để kiểm ràng buộc. |
 
 **Sau CP4 (đến 23:59 Thứ Bảy 28/11)** (sửa theo góp ý — không sửa chuẩn "đạt", câu thử, số bằng chứng, kết quả các lượt đã chạy)
 

@@ -17,7 +17,7 @@ python run.py check
 python run.py
 ```
 
-Để thử danh mục quán cào, đặt `FOODTOUR_CSV` bằng đường dẫn CSV và nhập `Quán thật: Ngày 28/11/2026 đi bộ ở Hà Nội, xếp cho mình ba bữa trong 350.000 đồng.` Terminal sẽ ghi rõ phạm vi của lịch tham khảo. Nhập yêu cầu thông thường để chạy danh mục cố định. Tệp CSV gốc nằm cục bộ.
+Để thử danh mục quán cào, chạy `python -m pip install -r requirements.txt`, đặt `FOODTOUR_CSV` bằng đường dẫn CSV, rồi nhập `Quán thật: Ngày 28/11/2026 đi bộ ở Hà Nội, xếp ba bữa trong 350.000 đồng, ưu tiên quán món Hàn.` Lần đầu FastEmbed tải MiniLM đa ngôn ngữ. Tên quán, loại quán và địa chỉ được nhúng cục bộ rồi so độ tương đồng cosine với yêu cầu. Python lọc giờ, giá, rating và số lượt review khi lập lịch. Nhập yêu cầu thông thường để chạy danh mục benchmark. [Mô hình FastEmbed hỗ trợ](https://qdrant.github.io/fastembed/examples/Supported_Models/).
 
 ## Đo lượt 1
 

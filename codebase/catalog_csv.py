@@ -10,6 +10,7 @@ from datetime import date
 from itertools import product
 from pathlib import Path
 
+from embeddings import MODEL, relevance
 from foodtour import WINDOWS, clock, minutes, normalized
 
 
@@ -97,7 +98,22 @@ def schedule(slots, venues, query, begins, ends):
     return itinerary
 
 
-def plan_listings(query, rows):
+def document(venue):
+    return " | ".join(value for value in (venue["venue"], venue["category"], venue["address"]) if value)
+
+
+def canonical_preference(preference, listings):
+    terms = normalized(preference)
+    categories = {venue["category"] for venue in listings}
+    cuisine_labels = []
+    for label in sorted(categories):
+        category = normalized(label)
+        if category.startswith("mon an ") and re.search(rf"\b{re.escape(category.removeprefix('mon an '))}\b", terms):
+            cuisine_labels.append(label)
+    return " | ".join([*cuisine_labels, preference])
+
+
+def plan_listings(query, rows, request):
     def result(status, message, **fields):
         return {"status": status, "message": message, "data_source": "local_restaurant_csv", "itinerary": [], **fields}
 
@@ -119,17 +135,22 @@ def plan_listings(query, rows):
         return result("thieu_du_lieu", "Chế độ này mới dùng điểm xuất phát tham chiếu ở Hồ Hoàn Kiếm.")
 
     slots = ("breakfast", "lunch", "snack", "dinner") if query.get("snack") == "required" else ("breakfast", "lunch", "dinner")
-    venues = [venue for row in rows if (venue := as_venue(row)) is not None and venue["category"]
-              and venue["rating"] >= query.get("min_rating", 1)
+    listings = [venue for row in rows if (venue := as_venue(row)) is not None and venue["category"]]
+    venues = [venue for venue in listings if venue["rating"] >= query.get("min_rating", 1)
               and venue["review_count"] >= query.get("min_review_count", 0)
               and venue["price_range_vnd"][1] <= query.get("max_item_price_vnd", budget)]
+    preference = query.get("semantic_preference") or re.split(r"\b(?:ưu tiên|thích|muốn thử)\s+", request, maxsplit=1, flags=re.IGNORECASE)[-1]
+    preference = canonical_preference(preference, listings)
+    similarities = relevance([document(venue) for venue in listings], preference) if venues else {}
     candidates = []
     for slot in slots:
         start, end = WINDOWS[slot]
         duration = 20 if slot == "snack" else 30
         possible = [venue for venue in venues if max(start, begins, venue["opening"]) + duration <= min(end, ends, venue["closing"])]
-        possible.sort(key=lambda v: (v["price_range_vnd"][1], walk_minutes(ORIGIN, v["point"]), -v["review_count"], v["venue"]))
-        candidates.append(possible[:SHORTLIST_SIZE])
+        by_price = sorted(possible, key=lambda v: (v["price_range_vnd"][1], walk_minutes(ORIGIN, v["point"]), -v["review_count"], v["venue"]))
+        by_relevance = sorted(possible, key=lambda v: -similarities[document(v)])
+        shortlist = {document(venue): venue for venue in by_relevance[:SHORTLIST_SIZE // 2] + by_price[:SHORTLIST_SIZE]}
+        candidates.append(list(shortlist.values())[:SHORTLIST_SIZE])
 
     best = None
     for selection in product(*candidates):
@@ -140,16 +161,18 @@ def plan_listings(query, rows):
             continue
         itinerary = schedule(slots, selection, query, begins, ends)
         if itinerary:
-            score = (sum(leg["walk_estimate_min"] for leg in itinerary), upper)
+            relevance_total = sum(similarities[document(venue)] for venue in selection)
+            score = (-relevance_total, sum(leg["walk_estimate_min"] for leg in itinerary), upper)
             if best is None or score < best[0]:
                 best = score, itinerary
     if best is None:
         return result("khong_tim_duoc_lich_tham_khao", "Danh sách rút gọn chưa có lịch phù hợp với dữ liệu và ngân sách hiện tại.")
-    (walk, upper), itinerary = best
+    (_, walk, upper), itinerary = best
     lower = sum(item["price_range_vnd"][0] for item in itinerary)
     return result("lich_tham_khao", "Giờ mở quán và khoảng giá lấy từ CSV. Hãy xác nhận giờ bán món và giá suất với quán.",
                   itinerary=itinerary, total_price_range_vnd=[lower, upper], total_walk_estimate_min=walk,
-                  start_point="Hồ Hoàn Kiếm", weather_status="unknown", traffic_status="unknown")
+                  start_point="Hồ Hoàn Kiếm", weather_status="unknown", traffic_status="unknown",
+                  embedding_model=MODEL)
 
 
 if __name__ == "__main__":

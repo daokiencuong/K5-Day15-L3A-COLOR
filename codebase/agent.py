@@ -26,8 +26,9 @@ SYSTEM = (
 def answer(text: str) -> dict:
     prefix, separator, request = text.partition(":")
     if separator and normalized(prefix.strip()) == "quan that":
-        reply = call_model(SYSTEM + "\nChế độ quán thật không có mã món. Ghi các món bắt buộc chưa ánh xạ nếu được yêu cầu.", request.strip())
-        output = lap_lich_quan_tham_khao(json.loads(reply["text"]))
+        reply = call_model(SYSTEM + "\nChế độ quán thật không có mã món. Ghi các món bắt buộc chưa ánh xạ nếu được yêu cầu. "
+                           "Nếu có sở thích về loại quán hay phong cách ăn uống, chỉ ghi cụm từ đó vào semantic_preference.", request.strip())
+        output = lap_lich_quan_tham_khao(json.loads(reply["text"]), request.strip())
         note("dừng: " + output["status"])
         return {"output": json.dumps(output, ensure_ascii=False, indent=2)}
     catalog = tra_danh_muc()
