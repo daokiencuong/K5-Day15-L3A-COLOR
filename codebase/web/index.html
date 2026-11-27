@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Foodtour Hà Nội · COLOR</title>
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.100.0"
+    integrity="sha384-NjOMWX/9jMIy9Lerrv8fNnbCxbdHWZ2eIND8LhjTaJ3jb9tkasA9+ITPvVcTGZFG"
+    crossorigin="anonymous"></script>
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="page topbar-inner">
+      <a class="brand" href="/">Foodtour Hà Nội</a>
+      <div class="account" id="account" hidden>
+        <span id="email"></span>
+        <button id="sign-out" class="secondary" type="button">Đăng xuất</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="page">
+    <p id="status" class="status" role="status" aria-live="polite" hidden></p>
+    <section id="sign-in-panel" class="card sign-in">
+      <h1>Một ngày ăn ở Hà Nội</h1>
+      <p>Lên lịch từng bữa và mở lại lịch đã lưu bằng tài khoản Google của bạn.</p>
+      <button id="sign-in" type="button" disabled>Đăng nhập với Google</button>
+    </section>
+
+    <div id="workspace" class="workspace" hidden>
+      <aside class="card sidebar">
+        <div class="section-head">
+          <h2>Lịch của tôi</h2>
+          <button id="refresh" class="secondary small" type="button">Tải lại</button>
+        </div>
+        <button id="new-plan" type="button">Tạo lịch mới</button>
+        <ul id="saved-plans" class="saved-plans" aria-label="Lịch đã lưu"></ul>
+        <p id="empty" class="muted" hidden>Bạn chưa có lịch nào.</p>
+        <button id="more" class="secondary" type="button" hidden>Xem thêm</button>
+      </aside>
+
+      <div class="content">
+        <form id="editor" class="card editor">
+          <h1 id="editor-title">Lên lịch foodtour</h1>
+          <label for="request">Yêu cầu của bạn</label>
+          <textarea id="request" rows="4" maxlength="4000" required
+            placeholder="Ví dụ ngày 28/11/2026, ngân sách 200k, đi bộ và ăn phở bò."></textarea>
+          <button id="submit-request" type="submit">Tạo và lưu lịch</button>
+        </form>
+
+        <div id="results" class="results" hidden>
+          <section id="saved-card" class="card" hidden>
+            <h2>Lịch đã lưu</h2>
+            <div id="saved-plan"></div>
+          </section>
+          <section id="preview-card" class="card preview" hidden>
+            <h2>Bản xem trước</h2>
+            <div id="preview-plan"></div>
+            <button id="commit" type="button">Lưu bản xem trước</button>
+          </section>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</body>
+</html>

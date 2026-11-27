@@ -72,6 +72,12 @@ Gõ `dir` (Windows) hoặc `ls` (macOS / Linux): thấy `run.py` và `README.md`
 
 Trong README này lệnh viết là `python …`; máy nhóm cần `python3` hay `py` thì gõ thay.
 
+### Bản web lưu lịch foodtour
+
+Bản web dùng Google Sign-In và Supabase để lưu, mở lại và sửa lịch theo tài khoản. Áp dụng migration và điền cấu hình theo [hướng dẫn Supabase](docs/supabase-web.md), sau đó chạy `python run.py` và mở [http://localhost:8000/](http://localhost:8000/).
+
+Khi ba biến Supabase để trống, `python run.py` mở bản dòng lệnh. Để mở bản dòng lệnh khi đã cấu hình Supabase, chạy `python codebase/app.py --cli`.
+
 ## Lệnh
 
 | Lệnh | Làm gì |

@@ -65,8 +65,10 @@ Chọn **workflow**. AI chuyển câu tiếng Việt thành JSON theo schema, g�
 | kiem_lich_trinh | Ràng buộc, lịch và dữ liệu đã đọc | Danh sách vi phạm | Chỉ đọc |
 
 - G10 — Thu hẹp phạm vi hoặc báo thiếu dữ liệu nếu chưa đủ căn cứ để kiểm một ràng buộc.
-- Hiển thị giá, thời gian và dữ liệu của từng điểm để khách kiểm lại. Cho phép khách sửa yêu cầu và chạy lại.
+- Hiển thị giá, thời gian và dữ liệu của từng điểm để khách kiểm lại.
 - Khách quyết định chọn lịch, tự xác nhận đặt bàn và tự thanh toán.
+
+**Bản web lưu lịch.** Khách đăng nhập Google qua Supabase Auth. Backend dùng mã người dùng Supabase đã xác minh để lưu yêu cầu và kết quả `lich_hop_le` vào bảng `itineraries`. Mục **Lịch của tôi** đọc theo tài khoản hiện tại. Khi khách sửa yêu cầu, agent chạy lại và backend lưu bản xem trước. Khách xác nhận thì backend cập nhật lịch đã lưu. Xem [cách cấu hình và demo](docs/supabase-web.md).
 
 ## §5. Quy tắc xếp lịch
 
@@ -132,7 +134,7 @@ Ca `FT15` minh họa chờ hết mưa mới khởi hành. Ca `FT22` minh họa �
 
 | Thời điểm | Đổi gì | Vì sao (trỏ về câu thử / lỗi / bằng chứng nào) |
 |---|---|---|
-|  |  |  |
+| 28/11/2026 | Thêm đăng nhập Google và lưu lịch trên Supabase cho bản web | Nhóm cần mở lại và sửa lịch sau khi đóng tab. |
 
 **Sau CP4 (đến 23:59 Thứ Bảy 28/11)** (sửa theo góp ý — không sửa chuẩn "đạt", câu thử, số bằng chứng, kết quả các lượt đã chạy)
 

@@ -27,13 +27,20 @@ def _where(e):
     return os.path.relpath(p, base).replace(os.sep, "/") if p.startswith(base) else path
 
 def main() -> int:
+    args = sys.argv[1:]
+    if args not in ([], ["--cli"], ["--web"]):
+        print("Cách chạy: python codebase/app.py [--cli | --web]")
+        return 2
     try:
         import tracing
         from agent import answer
+        from webapp import SUPABASE_SETTINGS, serve
     except Exception as e:  # lỗi cú pháp, thiếu thư viện… trong codebase/
         print("Không nạp được codebase/ — lỗi ở %s: %s: %s" % (_where(e), type(e).__name__, e))
         print("Sửa lỗi rồi chạy lại. Cách nối model: docs/connect-model.md")
         return 1
+    if args == ["--web"] or (not args and any(os.getenv(key) for key in SUPABASE_SETTINGS)):
+        return serve(answer)
     print("Bản chạy thử — gõ đầu vào rồi Enter. Thoát: Ctrl+C (hoặc Enter 2 lần với dòng trống).")
     blank = 0
     while True:
