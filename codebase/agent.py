@@ -66,16 +66,18 @@ def accepts_food_request(request, *, revision=False):
     return not OTHER_TASK.search(text) and bool(FOOD_TOPIC.search(text) or (revision and TRIP_DETAILS.search(text)))
 
 
-def trip_answer(text):
+def trip_answer(text, trip):
     prefix, separator, request = text.partition(":")
     command = normalized(prefix.strip())
     exact = normalized(text.strip().rstrip(".?!"))
     if exact in {"xem lich", "xem lich hien tai"}:
-        return TRIP.show()
+        return trip.show()
     if match := re.fullmatch(r"chon lich (\d+)", exact):
-        return TRIP.choose(int(match[1]))
+        return trip.choose(int(match[1]))
     if exact == "ap dung goi y":
-        return TRIP.accept_suggestion()
+        return trip.accept_suggestion()
+    if exact in {"huy de xuat", "giu lich cu"}:
+        return trip.discard_proposals()
     if separator and command == "quan that":
         if guard := guarded(request):
             return guard
@@ -84,9 +86,10 @@ def trip_answer(text):
         extracted = json.loads(call_model(LISTING_SYSTEM, request.strip())["text"])
         if extracted.get("intent") == "outside_scope":
             return outside_scope()
-        return TRIP.new(extracted, request.strip())
-    natural_update = TRIP.active is not None and re.match(
-        r"^(?:(?:minh|toi)\s+)?(?:da an|an xong|doi bua|doi lich|giu bua|bo bua|them (?:lai )?bua|dang o|bay gio|"
+        return trip.new(extracted, request.strip())
+    natural_update = trip.active is not None and re.match(
+        r"^(?:(?:minh|toi)\s+)?(?:da an|an xong|doi bua|doi lich|doi quan|doi gio|doi sang mon|giu bua|bo bua|"
+        r"them (?:lai )?bua|dang o|bay gio|ngan sach|ban kinh|uu tien (?:mon|quan)|"
         r"quan (?:bua )?(?:sang|trua|toi)|(?:muon|chan)\s+(?:doi|thay|an))\b", exact,
     )
     if (separator and command == "doi lich") or natural_update:
@@ -95,17 +98,17 @@ def trip_answer(text):
             return guard
         if not accepts_food_request(update, revision=True):
             return outside_scope()
-        if TRIP.active is None:
-            return TRIP.show()
+        if trip.active is None:
+            return trip.show()
         extracted = json.loads(call_model(CHANGE_SYSTEM, update)["text"])
         if extracted.get("intent") == "outside_scope":
             return outside_scope()
-        return TRIP.revise(extracted, update)
+        return trip.revise(extracted, update)
     return None
 
 
-def answer(text: str) -> dict:
-    if (trip_output := trip_answer(text)) is not None:
+def answer(text: str, *, trip=None) -> dict:
+    if (trip_output := trip_answer(text, TRIP if trip is None else trip)) is not None:
         note("dừng: " + trip_output["status"])
         return {"output": json.dumps(trip_output, ensure_ascii=False, indent=2)}
     if not accepts_food_request(text):

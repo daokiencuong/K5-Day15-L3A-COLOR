@@ -1,7 +1,7 @@
 """In-memory trip state. A new proposal only replaces the active plan on confirmation."""
 
 import re
-from dataclasses import dataclass, field, replace
+from dataclasses import asdict, dataclass, field, replace
 
 from foodtour import MEALS, clock, minutes, normalized
 from geo import literal_area
@@ -75,6 +75,35 @@ class TripSession:
         self.active = None
         self.pending = []
         self.suggestion = None
+
+    def snapshot(self):
+        def serialize(trip):
+            data = asdict(trip)
+            data["slots"] = list(trip.slots)
+            for key in ("skipped", "excluded"):
+                data[key] = sorted(data[key])
+            return data
+
+        return {"version": 1, "active": serialize(self.active) if self.active else None,
+                "pending": [serialize(trip) for trip in self.pending],
+                "suggestion": [serialize(self.suggestion[0]), dict(self.suggestion[1])] if self.suggestion else None}
+
+    def restore(self, data):
+        def deserialize(trip):
+            return Trip(**{**trip, "slots": tuple(trip["slots"]), "skipped": set(trip["skipped"]),
+                           "excluded": set(trip["excluded"])})
+
+        if data and data.get("version") != 1:
+            raise ValueError("Phiên bản lịch đã lưu chưa được hỗ trợ.")
+        active = deserialize(data["active"]) if data.get("active") else None
+        pending = [deserialize(trip) for trip in data.get("pending", [])]
+        suggestion = data.get("suggestion")
+        suggestion = (deserialize(suggestion[0]), suggestion[1]) if suggestion else None
+        self.active, self.pending, self.suggestion = active, pending, suggestion
+
+    def discard_proposals(self):
+        self.pending, self.suggestion = [], None
+        return self.show()
 
     def show(self):
         if self.active is None:
