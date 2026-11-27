@@ -69,9 +69,9 @@ def walk_minutes(source, destination):
     return math.ceil(distance_m(source, destination) * 1.3 / 4500 * 60)
 
 
-def schedule(slots, venues, query, begins, ends, origin, destination):
+def schedule(slots, venues, query, begins, ends, origin, destination, progress):
     point, available = origin, begins
-    main_end, itinerary = begins - 120, []
+    main_end, itinerary = progress.get("main_end", begins - 120), []
     leg_limit = query.get("max_travel_leg_min", 10**6)
     for slot, venue in zip(slots, venues):
         kind_start, kind_end = WINDOWS[slot]
@@ -81,6 +81,12 @@ def schedule(slots, venues, query, begins, ends, origin, destination):
         meal_start = max(available + duration, kind_start, venue["opening"])
         if slot != "snack":
             meal_start = max(meal_start, main_end + 120)
+        locked = progress.get("locked", {}).get(slot)
+        if locked:
+            start_at = minutes(locked["start_time"])
+            if meal_start > start_at:
+                return None
+            meal_start = start_at
         finish = meal_start + (20 if slot == "snack" else 30)
         if finish > min(ends, kind_end, venue["closing"]):
             return None
@@ -113,7 +119,8 @@ def canonical_preference(preference, listings):
     return " | ".join([*cuisine_labels, preference])
 
 
-def plan_listings(query, rows, request):
+def plan_listings(query, rows, request, progress=None):
+    progress = progress or {}
     def result(status, message, **fields):
         return {"status": status, "message": message, "data_source": "local_restaurant_csv", "itinerary": [], **fields}
 
@@ -123,7 +130,7 @@ def plan_listings(query, rows, request):
         date.fromisoformat(query["date"])
         budget = query["budget_vnd"]
         begins, ends = minutes(query.get("start_time", "07:00")), minutes(query.get("end_time", "21:00"))
-        if type(budget) is not int or budget <= 0 or begins >= ends:
+        if type(budget) is not int or budget < 0 or (budget == 0 and progress.get("slots") != ()) or begins >= ends:
             raise ValueError
     except (KeyError, TypeError, ValueError):
         return result("can_lam_ro", "Cần ngày đi, ngân sách dương và khung giờ hợp lệ.")
@@ -131,7 +138,7 @@ def plan_listings(query, rows, request):
         return result("thieu_du_lieu", "CSV chưa có thực đơn, giờ bán từng món hoặc xác nhận suất ăn chay.")
     if query.get("avoid_rain") or query.get("avoid_congestion") or query.get("travel_mode", "walk") != "walk":
         return result("thieu_du_lieu", "Chế độ quán thật chưa có dự báo mưa và giao thông theo tuyến.")
-    explicit_area, mentions_radius = literal_area(request)
+    explicit_area, mentions_radius = literal_area(request) if not progress.get("resolved_request") else ({}, False)
     query = {**query, **explicit_area}
     radius = query.get("radius_m")
     if (mentions_radius and radius is None) or (radius is not None and (type(radius) is not int or radius <= 0)):
@@ -146,19 +153,25 @@ def plan_listings(query, rows, request):
     if not origin or (query.get("end_point") and not destination) or (query.get("area_center") and not center):
         return result("can_lam_ro", "Chưa xác định được địa điểm. Hãy nhập tên địa điểm có trong danh mục hoặc tọa độ vĩ độ, kinh độ.")
 
-    slots = ("breakfast", "lunch", "snack", "dinner") if query.get("snack") == "required" else ("breakfast", "lunch", "dinner")
+    slots = progress.get("slots")
+    if slots is None:
+        slots = ("breakfast", "lunch", "snack", "dinner") if query.get("snack") == "required" else ("breakfast", "lunch", "dinner")
     listings = [venue for venue in all_venues if venue["category"]]
     venues = [venue for venue in listings if venue["rating"] >= query.get("min_rating", 1)
               and venue["review_count"] >= query.get("min_review_count", 0)
-              and venue["price_range_vnd"][1] <= query.get("max_item_price_vnd", budget)]
+              and venue["price_range_vnd"][1] <= query.get("max_item_price_vnd", budget)
+              and venue["venue"] not in progress.get("excluded", ())]
     search_area = None
     area_distances = {}
     if radius is not None:
+        area_origin = resolve_place(progress["area_origin"], all_venues) if progress.get("area_origin") else origin
+        if not area_origin:
+            return result("can_lam_ro", "Không còn xác định được vùng tìm ban đầu.")
         if destination and center is None:
-            search_area = {"kind": "straight_segment_buffer", "radius_m": radius, "from": origin[0], "to": destination[0]}
-            area_distances = {document(venue): distance_to_segment_m(venue["point"], origin[1], destination[1]) for venue in venues}
+            search_area = {"kind": "straight_segment_buffer", "radius_m": radius, "from": area_origin[0], "to": destination[0]}
+            area_distances = {document(venue): distance_to_segment_m(venue["point"], area_origin[1], destination[1]) for venue in venues}
         else:
-            center = center or origin
+            center = center or area_origin
             search_area = {"kind": "radius", "radius_m": radius, "center": center[0]}
             area_distances = {document(venue): distance_m(venue["point"], center[1]) for venue in venues}
         venues = [venue for venue in venues if area_distances[document(venue)] <= radius]
@@ -170,37 +183,60 @@ def plan_listings(query, rows, request):
         start, end = WINDOWS[slot]
         duration = 20 if slot == "snack" else 30
         possible = [venue for venue in venues if max(start, begins, venue["opening"]) + duration <= min(end, ends, venue["closing"])]
+        locked = progress.get("locked", {}).get(slot)
+        if locked:
+            possible = [venue for venue in possible if (venue["venue"], venue["address"]) == (locked["venue"], locked["address"])]
+        replacements = progress.get("replacements", {})
+        if slot in replacements:
+            possible = [venue for venue in possible if venue["venue"] != replacements[slot]]
         by_price = sorted(possible, key=lambda v: (v["price_range_vnd"][1], walk_minutes(origin[1], v["point"]), -v["review_count"], v["venue"]))
         by_relevance = sorted(possible, key=lambda v: -similarities[document(v)])
-        shortlist = {document(venue): venue for venue in by_relevance[:SHORTLIST_SIZE // 2] + by_price[:SHORTLIST_SIZE]}
+        by_distance = sorted(possible, key=lambda v: (walk_minutes(origin[1], v["point"]), v["price_range_vnd"][1]))
+        shortlist = {document(venue): venue for venue in by_relevance[:4] + by_distance[:4] + by_price[:SHORTLIST_SIZE]}
         candidates.append(list(shortlist.values())[:SHORTLIST_SIZE])
 
-    best = None
+    best_match = None
+    closest = []
     for selection in product(*candidates):
-        if len({venue["venue"] for venue in selection}) != len(slots):
+        signature = tuple(venue["venue"] for venue in selection)
+        if len(set(signature)) != len(slots):
             continue
         upper = sum(venue["price_range_vnd"][1] for venue in selection)
         if upper > budget:
             continue
-        scheduled = schedule(slots, selection, query, begins, ends, origin[1], destination[1] if destination else None)
+        scheduled = schedule(slots, selection, query, begins, ends, origin[1], destination[1] if destination else None, progress)
         if scheduled:
             itinerary, final_walk, arrival = scheduled
             if search_area:
                 for leg, venue in zip(itinerary, selection):
                     leg["distance_to_search_area_reference_m"] = round(area_distances[document(venue)], 1)
             relevance_total = sum(similarities[document(venue)] for venue in selection)
-            score = (-relevance_total, sum(leg["walk_estimate_min"] for leg in itinerary) + final_walk, upper)
-            if best is None or score < best[0]:
-                best = score, itinerary, final_walk, arrival
-    if best is None:
+            walk = sum(leg["walk_estimate_min"] for leg in itinerary) + final_walk
+            score = (-relevance_total, walk, upper, signature)
+            choice = (score, itinerary, final_walk, arrival)
+            if best_match is None or score < best_match[0]:
+                best_match = choice
+            closest.append(choice)
+            closest = sorted(closest, key=lambda option: (option[0][1], option[0][0], option[0][2:]))[:2]
+    if best_match is None:
         return result("khong_tim_duoc_lich_tham_khao", "Chưa tìm được lịch thỏa khu vực, giờ và ngân sách đã chọn.", search_area=search_area)
-    (_, walk, upper), itinerary, final_walk, arrival = best
-    lower = sum(item["price_range_vnd"][0] for item in itinerary)
-    end_leg = {"destination": destination[0], "walk_estimate_min": final_walk, "arrival_time_estimate": clock(arrival)} if destination else None
-    return result("lich_tham_khao", "Giờ mở quán và khoảng giá lấy từ CSV. Hãy xác nhận giờ bán món và giá suất với quán.",
-                  itinerary=itinerary, total_price_range_vnd=[lower, upper], total_walk_estimate_min=walk,
-                  start_point=origin[0], end_leg=end_leg, search_area=search_area, weather_status="unknown", traffic_status="unknown",
-                  embedding_model=MODEL)
+
+    def render(choice, objective):
+        (_, walk, upper, _), itinerary, final_walk, arrival = choice
+        lower = sum(item["price_range_vnd"][0] for item in itinerary)
+        end_leg = {"destination": destination[0], "walk_estimate_min": final_walk, "arrival_time_estimate": clock(arrival)} if destination else None
+        return result("lich_tham_khao", "Giờ mở quán và khoảng giá lấy từ CSV. Hãy xác nhận giờ bán món và giá suất với quán.",
+                      itinerary=itinerary, total_price_range_vnd=[lower, upper], total_walk_estimate_min=walk,
+                      start_point=origin[0], end_leg=end_leg, search_area=search_area, weather_status="unknown", traffic_status="unknown",
+                      embedding_model=MODEL, objective=objective)
+
+    primary = render(best_match, "sat_so_thich")
+    for option in closest:
+        if option[0][3] != best_match[0][3]:
+            objective = "it_di_bo" if option[0][1] < best_match[0][1] else "phuong_an_khac"
+            primary["alternatives"] = [render(option, objective)]
+            break
+    return primary
 
 
 if __name__ == "__main__":
