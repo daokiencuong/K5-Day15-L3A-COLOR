@@ -6,6 +6,8 @@
 
 ## 1. Kết quả
 
+Kiểm thử CP3 ngoại tuyến đạt 30/30 ca, 0 lịch vi phạm. Khung ghi `run-mock.csv` với model `fake` và token bằng 0. Lượt kiểm kết nối `run-try@20261127-234649` gọi Anthropic cho 3 ca, cả 3 trả HTTP 401 `authentication_error`. Chưa có lượt model thật đủ điều kiện đưa vào bảng dưới.
+
 | Lượt | Run ID | Đạt / tổng | % | thuong | kho | tu_choi | So với chuẩn "đạt" |
 |---|---|---|---|---|---|---|---|
 | 1 | | __/__ | | __/__ | __/__ | __/__ | đạt / chưa |

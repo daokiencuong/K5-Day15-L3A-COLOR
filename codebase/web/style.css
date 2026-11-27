@@ -36,9 +36,11 @@ p { line-height: 1.55; }
 .workspace { display: grid; grid-template-columns: minmax(235px, 280px) minmax(0, 1fr); gap: 20px; }
 .sidebar { align-self: start; }
 .sidebar > button { width: 100%; margin-top: 14px; }
-.content, .results { display: grid; gap: 16px; }
-.results:has(.preview:not([hidden])) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.content, .results, .options { display: grid; gap: 16px; }
+.options:empty { display: none; }
 .preview { border-color: #b9cbb7; background: #f3f8ef; }
+.preview > button, .options > button { justify-self: start; }
+.preview > button { margin-top: 9px; }
 .editor { display: grid; gap: 12px; }
 .editor label { font-weight: 680; margin-top: 5px; }
 .editor button { justify-self: start; }
@@ -70,7 +72,7 @@ button.secondary { background: transparent; color: var(--ink); border-color: #a5
 button.secondary:hover:enabled { background: #ecefe7; }
 button.small { font-size: .85rem; padding: 5px 8px; white-space: nowrap; }
 :focus-visible { outline: 3px solid #a25a2c; outline-offset: 3px; }
-.saved-plans, .meals { list-style: none; padding: 0; margin: 12px 0 0; }
+.saved-plans, .meals, .history { list-style: none; padding: 0; margin: 12px 0 0; }
 .saved-plans:empty { margin: 0; }
 .saved-plans li + li, .meals li + li { border-top: 1px solid var(--line); }
 .saved-plans button {
@@ -87,10 +89,9 @@ button.small { font-size: .85rem; padding: 5px 8px; white-space: nowrap; }
 .meals li { padding: 11px 0; overflow-wrap: anywhere; }
 .meals strong { display: block; margin: 3px 0; }
 .summary { margin: 10px 0 0; font-weight: 700; color: var(--green); }
-
-@media (max-width: 880px) {
-  .results:has(.preview:not([hidden])) { grid-template-columns: 1fr; }
-}
+.history li { padding: 9px 0; overflow-wrap: anywhere; }
+.history li + li { border-top: 1px solid var(--line); }
+.history p { margin: 3px 0 0; white-space: pre-wrap; }
 @media (max-width: 620px) {
   .workspace { grid-template-columns: 1fr; }
   .card { padding: 16px; }

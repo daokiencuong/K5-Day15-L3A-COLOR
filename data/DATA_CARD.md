@@ -28,3 +28,18 @@
 - Bộ mẫu không có địa chỉ, trạng thái còn món, dữ liệu dị ứng hoặc thời gian chờ. Nếu hỏi các thông tin này, hệ thống phải báo dữ liệu thiếu hoặc đề nghị khách xác nhận với quán. Mọi giao diện demo cần ghi rõ dữ liệu giả lập.
 - Nếu bổ sung dữ liệu thật, lưu nguồn và thời điểm lấy số liệu. Giờ mở cửa và giờ bán món cần xác minh riêng. Dự báo mưa và ước tính giao thông cần lưu thời điểm cập nhật và khoảng thời gian áp dụng. Không đưa thông tin cá nhân vào dữ liệu mẫu.
 - Dùng `hn-solo-fixture-v2` cho các lượt đánh giá dựa trên bộ này. Rating và số lượt đánh giá là số liệu tổng hợp giả lập. Bộ này chưa có nội dung review để chấm các tiêu chí như sạch sẽ hoặc phục vụ.
+
+## Danh mục quán địa phương cho bản chạy thử CP3
+
+| Mục | Mô tả |
+| --- | --- |
+| Nguồn | `data_200.csv` do nhóm cung cấp ngày 27/11/2026. Các cột rating và lượt đánh giá tự khai là Google. Bản xuất chưa kèm URL từng trang hoặc thời điểm thu thập cụ thể. |
+| Quy mô | 228 dòng, 228 tên phân biệt. 6 dòng thiếu địa chỉ, 3 dòng thiếu loại quán. |
+| Cột đầu vào | `name`, `price_range`, `category`, `address`, `latitude`, `longitude`, `google_rating`, `google_review_count`, `opening_time`, `closing_time`, `operating_days`. `image` được bỏ qua. |
+| Xử lý | Đọc UTF-8, chuẩn hóa loại quán và giá, kiểm giới hạn tọa độ, giờ, rating và lượt đánh giá. `00:00` ở cột đóng cửa tính là cuối ngày. Dòng thiếu loại quán nằm ngoài lịch tham khảo. |
+| Cách dùng | Đặt `FOODTOUR_CSV` bằng đường dẫn cục bộ. Nhập `Quán thật:` trước yêu cầu trong terminal. Các lượt benchmark dùng bộ cố định ở trên. |
+| Giới hạn | 224/228 dòng ghi cùng khung 10:00–22:00, 228/228 dòng ghi mở cả tuần. Đây là thông tin trên bản xuất, cần kiểm với quán. Giá là khoảng tham khảo, không ghi đơn vị suất. Dùng cận trên để so với ngân sách tham khảo. |
+
+Embedding chạy cục bộ trên tên, loại và địa chỉ quán. Python lấy tối đa 12 ứng viên mỗi bữa từ nhóm gần nghĩa nhất và nhóm có cận trên giá thấp, sau khi lọc giờ, rating, số lượt review và trần giá. Lịch tham khảo phải nằm dưới tổng ngân sách theo cận trên. Phút đi bộ được ước tính từ khoảng cách đường chim bay nhân 1,3, với giả định tốc độ 4,5 km/giờ. CSV không có văn bản review, tuyến đi, tình trạng mưa, tắc đường, thực đơn hoặc giờ bán món. CSV, URL ảnh và cache mô hình nằm ngoài Git. Kiểm lại số dòng và mức độ đầy đủ bằng `python codebase/catalog_csv.py <đường-dẫn-CSV>`.
+
+Khi khách đặt bán kính, Python loại quán ngoài vùng theo tọa độ trước bước xếp hạng. Với điểm A và B, dùng khoảng cách xấp xỉ đến đoạn thẳng A–B trong hệ tọa độ phẳng địa phương. Điểm đến cuối cũng được tính vào thời lượng ước tính cả ngày. Địa điểm nhập theo tên được đối chiếu với mốc đã biết hoặc danh mục quán. Không tự suy ra tọa độ cho địa chỉ thiếu hoặc mơ hồ.

@@ -1,6 +1,10 @@
 > Đây là khung repo nộp bài. Điền mọi chỗ `____`, giữ nguyên tên các mục. **Mục 0 xoá đi sau khi tạo repo xong.**
 > Giờ, mốc, luật, rubric: xem `README.md`, `02-guide.md`, `03-rubric.md` trong repo đề (bộ đề BTC phát).
 
+Để chạy tìm quán theo embedding trên CSV cục bộ, cài thêm `python -m pip install -r requirements.txt`. Lần đầu cần tải mô hình embedding. Luồng benchmark chạy được bằng thư viện chuẩn. [Hướng dẫn terminal CP3](docs/cp3.md).
+
+Để tiếp tục chat và lịch sau khi đóng terminal, xem [thiết lập Supabase cho COLOR](docs/supabase.md).
+
 # [Tên nhóm] — [Tên lát cắt]
 
 **Thành viên, lớp, track:** xem [TEAMS.md](TEAMS.md). **Điền TEAMS.md đúng format**: khi chấm và đánh giá, BTC quét file này để ghép điểm cho từng người.
@@ -74,9 +78,9 @@ Trong README này lệnh viết là `python …`; máy nhóm cần `python3` hay
 
 ### Bản web lưu lịch foodtour
 
-Bản web dùng Google Sign-In và Supabase để lưu, mở lại và sửa lịch theo tài khoản. Áp dụng migration và điền cấu hình theo [hướng dẫn Supabase](docs/supabase-web.md), sau đó chạy `python run.py` và mở [http://localhost:8000/](http://localhost:8000/).
+Bản web dùng Google Sign-In và lưu chung lịch sử chat với terminal. Sau khi cấu hình Supabase, đặt `FOODTOUR_WEB=1` trong `.env`, chạy `python run.py` và mở [http://localhost:8000/](http://localhost:8000/). [Hướng dẫn thiết lập bản web](docs/supabase-web.md)
 
-Khi ba biến Supabase để trống, `python run.py` mở bản dòng lệnh. Để mở bản dòng lệnh khi đã cấu hình Supabase, chạy `python codebase/app.py --cli`.
+`python codebase/app.py --web` mở web ngay khi đã có cấu hình Supabase. `python codebase/app.py --cli` mở terminal.
 
 ## Lệnh
 

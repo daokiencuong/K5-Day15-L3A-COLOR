@@ -35,9 +35,9 @@
           <h2>Lịch của tôi</h2>
           <button id="refresh" class="secondary small" type="button">Tải lại</button>
         </div>
-        <button id="new-plan" type="button">Tạo lịch mới</button>
+        <button id="new-plan" type="button">Bắt đầu chat mới</button>
         <ul id="saved-plans" class="saved-plans" aria-label="Lịch đã lưu"></ul>
-        <p id="empty" class="muted" hidden>Bạn chưa có lịch nào.</p>
+        <p id="empty" class="muted" hidden>Bạn chưa có chat đã lưu.</p>
         <button id="more" class="secondary" type="button" hidden>Xem thêm</button>
       </aside>
 
@@ -45,9 +45,8 @@
         <form id="editor" class="card editor">
           <h1 id="editor-title">Lên lịch foodtour</h1>
           <label for="request">Yêu cầu của bạn</label>
-          <textarea id="request" rows="4" maxlength="4000" required
-            placeholder="Ví dụ ngày 28/11/2026, ngân sách 200k, đi bộ và ăn phở bò."></textarea>
-          <button id="submit-request" type="submit">Tạo và lưu lịch</button>
+          <textarea id="request" rows="3" maxlength="4000" required></textarea>
+          <button id="submit-request" type="submit">Gửi yêu cầu</button>
         </form>
 
         <div id="results" class="results" hidden>
@@ -55,12 +54,13 @@
             <h2>Lịch đã lưu</h2>
             <div id="saved-plan"></div>
           </section>
-          <section id="preview-card" class="card preview" hidden>
-            <h2>Bản xem trước</h2>
-            <div id="preview-plan"></div>
-            <button id="commit" type="button">Lưu bản xem trước</button>
-          </section>
+          <div id="plan-options" class="options"></div>
         </div>
+
+        <section id="history-card" class="card" hidden>
+          <h2>Tin nhắn gần đây</h2>
+          <ol id="history" class="history"></ol>
+        </section>
       </div>
     </div>
 

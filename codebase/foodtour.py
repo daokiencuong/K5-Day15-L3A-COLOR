@@ -21,6 +21,7 @@ NEXT_STEPS = {
     "quan_nghi": "Thử đổi ngày đi hoặc chọn món khác.",
     "di_chuyen": "Thử tăng giới hạn phút mỗi chặng hoặc cân nhắc phương tiện khác.",
     "gio_ban_chua_biet": "Cần xác nhận giờ bán của món với quán.",
+    "mon_chua_co_du_lieu": "Danh mục chưa có thông tin cho món bắt buộc. Bạn muốn chọn món khác không?",
     "thoi_tiet_chua_biet": "Cần có dự báo mưa cho ngày đi để kiểm tra từng chặng.",
     "giao_thong_chua_biet": "Cần có dữ liệu giao thông cho tuyến và ngày đi.",
     "diem_xuat_phat_chua_biet": "Chưa có dữ liệu tuyến từ điểm xuất phát này.",
@@ -272,6 +273,8 @@ class Foodtour:
                     required_fields.add(key)
         if required_fields:
             return no_plan("can_lam_ro", required_fields)
+        if query.get("unmapped_required_items") or set(query.get("required_items", ())) - self.items.keys():
+            return no_plan("thieu_du_lieu", ["mon_chua_co_du_lieu"])
         if query.get("start_point", "O") not in self.fixture["start_points"]:
             return no_plan("thieu_du_lieu", ["diem_xuat_phat_chua_biet"])
 

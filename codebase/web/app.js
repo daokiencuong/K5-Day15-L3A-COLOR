@@ -9,9 +9,12 @@ const meals = { breakfast: "Bữa sáng", lunch: "Bữa trưa", snack: "Bữa nh
 const traffic = { clear: "đường thông", congested: "tắc đường", unknown: "chưa có dữ liệu giao thông" };
 const weather = { dry: "khô ráo", rain: "có mưa", unknown: "chưa có dữ liệu thời tiết" };
 const outcomes = {
+  lich_hop_le: "Đã xếp lịch theo danh mục mẫu.",
+  lich_tham_khao: "Đã xếp lịch tham khảo.",
   can_lam_ro: "Cần thêm thông tin để xếp lịch.",
   thieu_du_lieu: "Dữ liệu hiện tại chưa đủ để xếp lịch.",
   khong_kha_thi: "Chưa tìm được lịch phù hợp.",
+  khong_tim_duoc_lich_tham_khao: "Chưa tìm được lịch tham khảo phù hợp.",
   tu_choi: "Yêu cầu nằm ngoài phạm vi foodtour.",
 };
 
@@ -22,6 +25,7 @@ let record;
 let busy = false;
 let nextOffset;
 let createAttempt;
+let hasCatalog = false;
 
 function status(message = "", error = false) {
   ui.status.textContent = message;
@@ -36,7 +40,9 @@ function updateControls() {
   for (const button of ui["saved-plans"].querySelectorAll("button")) {
     button.disabled = busy;
   }
-  ui.commit.disabled = busy || ui.request.value.trim() !== record?.pending?.request_text;
+  for (const button of ui["plan-options"].querySelectorAll("button")) {
+    button.disabled = busy;
+  }
 }
 
 async function run(task) {
@@ -59,7 +65,7 @@ async function run(task) {
 }
 
 async function api(path, method = "GET", body) {
-  const response = await fetch("/api/itineraries" + path, {
+  const response = await fetch("/api/chats" + path, {
     method,
     headers: {
       Authorization: "Bearer " + session.access_token,
@@ -68,10 +74,6 @@ async function api(path, method = "GET", body) {
     body: body ? JSON.stringify(body) : undefined,
   });
   const result = await response.json();
-  if (response.status === 422) {
-    const { status: outcome, next_steps: steps } = result.plan;
-    throw new Error([outcomes[outcome], ...steps].join(" "));
-  }
   if (!response.ok) throw new Error(result.error || "Chưa xử lý được yêu cầu.");
   return result;
 }
@@ -83,42 +85,124 @@ function textElement(tag, text, className) {
   return element;
 }
 
+function priceText(range, price) {
+  if (Array.isArray(range)) {
+    const [low, high] = range;
+    return low === high ? money.format(low) : `${money.format(low)}–${money.format(high)}`;
+  }
+  return price == null ? "" : money.format(price);
+}
+
 function renderPlan(container, plan) {
   container.replaceChildren();
   if (!plan) return;
   const list = document.createElement("ul");
   list.className = "meals";
-  for (const meal of plan.itinerary) {
+  const completed = plan.completed_meals ?? [];
+  for (const meal of [...completed, ...plan.itinerary]) {
     const row = document.createElement("li");
+    const time = `${meal.start_time}–${meal.end_time}`;
+    const mealLabel = [meals[meal.meal_slot], time, completed.includes(meal) && "Đã ăn"].filter(Boolean);
     row.append(
-      textElement("span", `${meals[meal.meal_slot]} · ${meal.start_time}–${meal.end_time}`, "muted"),
-      textElement("strong", `${meal.dish} · ${meal.venue}`),
+      textElement("span", mealLabel.join(" · "), "muted"),
+      textElement("strong", [meal.dish, meal.venue].filter(Boolean).join(" · ")),
     );
+    if (meal.address) row.append(textElement("span", meal.address, "muted"));
     const stars = meal.rating == null ? "Chưa có điểm đánh giá" : `${meal.rating} sao`;
     const reviews = meal.review_count == null ? "" : ` (${meal.review_count} lượt)`;
-    row.append(textElement("span", `${money.format(meal.price_vnd)} · ${stars}${reviews}`, "muted"));
-    if (meal.travel_from_previous_min > 0) {
+    const price = priceText(meal.price_range_vnd, meal.price_vnd);
+    row.append(textElement("span", [price, stars + reviews].filter(Boolean).join(" · "), "muted"));
+    const duration = meal.walk_estimate_min ?? meal.travel_from_previous_min;
+    if (duration > 0) {
       const transport = plan.travel_mode === "motorbike" ? "Xe máy" : "Đi bộ";
-      const leg = `${transport} lúc ${meal.leg_departure_time} · ${meal.travel_from_previous_min} phút`;
+      const estimate = meal.walk_estimate_min != null ? " khoảng" : "";
+      const leg = `${transport} lúc ${meal.leg_departure_time} ·${estimate} ${duration} phút`;
       const conditions = [leg, traffic[meal.traffic_status], weather[meal.rain_status]].filter(Boolean);
       row.append(textElement("span", conditions.join(" · "), "muted"));
     }
     list.append(row);
   }
-  container.append(textElement("p", "Tiền món " + money.format(plan.total_price_vnd), "summary"), list);
+  const total = priceText(plan.total_price_range_vnd, plan.total_price_vnd);
+  if (total) container.append(textElement("p", "Tiền món " + total, "summary"));
+  if (plan.status === "lich_hop_le") container.append(textElement("p", "Lịch từ danh mục mẫu.", "muted"));
+  container.append(list);
+}
+
+function commandButton(command, secondary = false) {
+  const button = textElement("button", command, secondary ? "secondary" : "");
+  button.type = "button";
+  button.addEventListener("click", () => run((current) => sendTurn(command, current)));
+  return button;
+}
+
+function suggestionText({ field, from, to }) {
+  const labels = {
+    budget_vnd: ["Ngân sách", (value) => money.format(value)],
+    radius_m: ["Bán kính", (value) => value + " m"],
+    max_travel_leg_min: ["Giới hạn mỗi chặng", (value) => value + " phút"],
+    end_time: ["Giờ kết thúc", String],
+  };
+  const [label, format] = labels[field] ?? ["Điều kiện", String];
+  return `${label} từ ${format(from)} lên ${format(to)}.`;
+}
+
+function renderOptions(chat) {
+  ui["plan-options"].replaceChildren();
+  for (const { number, plan } of chat?.options ?? []) {
+    const section = document.createElement("section");
+    section.className = "card preview";
+    const summary = document.createElement("div");
+    renderPlan(summary, plan);
+    section.append(textElement("h2", "Phương án đề xuất"), summary, commandButton("Chọn lịch " + number));
+    ui["plan-options"].append(section);
+  }
+  if (chat?.suggestion) {
+    const section = document.createElement("section");
+    section.className = "card preview";
+    section.append(textElement("h2", "Gợi ý nới điều kiện"), textElement("p", suggestionText(chat.suggestion)),
+      commandButton("Áp dụng gợi ý"));
+    ui["plan-options"].append(section);
+  }
+  if (chat?.options?.length || chat?.suggestion) {
+    ui["plan-options"].append(commandButton(chat.active ? "Giữ lịch cũ" : "Hủy đề xuất", true));
+  }
+}
+
+function replyText(content) {
+  try {
+    const reply = JSON.parse(content);
+    const heading = reply.message ?? (reply.trip_state === "de_xuat" ? "Đã xếp phương án đề xuất." : outcomes[reply.status]);
+    return [heading, ...(reply.next_steps ?? [])].filter(Boolean).join(" ") || content;
+  } catch {
+    return content;
+  }
+}
+
+function renderHistory(messages) {
+  ui.history.replaceChildren();
+  ui["history-card"].hidden = !messages.length;
+  for (const { role, content } of messages) {
+    const row = document.createElement("li");
+    const user = role === "user";
+    row.append(textElement("strong", user ? "Bạn" : "Foodtour"), textElement("p", user ? content : replyText(content)));
+    ui.history.append(row);
+  }
 }
 
 function showRecord(next) {
   record = next;
   createAttempt = undefined;
-  ui["editor-title"].textContent = record ? "Sửa yêu cầu" : "Lên lịch foodtour";
-  ui.request.value = record?.pending?.request_text ?? record?.request_text ?? "";
-  ui["submit-request"].textContent = record ? "Xem trước bản sửa" : "Tạo và lưu lịch";
-  ui.results.hidden = !record;
-  ui["saved-card"].hidden = !record;
-  ui["preview-card"].hidden = !record?.pending;
-  renderPlan(ui["saved-plan"], record?.plan);
-  renderPlan(ui["preview-plan"], record?.pending?.plan);
+  ui["editor-title"].textContent = record ? "Tiếp tục lịch foodtour" : "Lên lịch foodtour";
+  ui.request.value = "";
+  const example = hasCatalog
+    ? "Quán thật: Ngày 28/11/2026, xếp ba bữa ở Hà Nội, ngân sách 350.000 đồng."
+    : "Lập lịch ăn ở Hà Nội ngày 28/11/2026, ngân sách 200k và đi bộ.";
+  ui.request.placeholder = record?.active?.status === "lich_tham_khao" ? "Ví dụ: Đổi bữa trưa hoặc Thêm bữa nhẹ." : example;
+  ui.results.hidden = !record?.active && !record?.options?.length && !record?.suggestion;
+  ui["saved-card"].hidden = !record?.active;
+  renderPlan(ui["saved-plan"], record?.active);
+  renderOptions(record);
+  renderHistory(record?.messages ?? []);
   markSelected();
   updateControls();
 }
@@ -130,21 +214,20 @@ function markSelected() {
 }
 
 async function loadList(isCurrent, offset = 0) {
-  const { itineraries, nextOffset: next } = await api("?offset=" + offset);
+  const { chats, nextOffset: next } = await api("?offset=" + offset);
   if (!isCurrent()) return;
   nextOffset = next;
   if (!offset) ui["saved-plans"].replaceChildren();
   const rendered = new Set([...ui["saved-plans"].querySelectorAll("button")].map((button) => button.dataset.id));
-  for (const { id, request_text, updated_at } of itineraries) {
+  for (const { id, title, updated_at } of chats) {
     if (rendered.has(id)) continue;
-    const label = request_text.length > 84 ? request_text.slice(0, 84) + "…" : request_text;
-    const button = textElement("button", label);
+    const button = textElement("button", title);
     button.type = "button";
     button.dataset.id = id;
     button.append(textElement("span", "Cập nhật " + date.format(new Date(updated_at))));
     button.addEventListener("click", () => run(async (current) => {
-      const { itinerary } = await api("/" + id);
-      if (current()) showRecord(itinerary);
+      const { chat } = await api("/" + id);
+      if (current()) showRecord(chat);
     }));
     const item = document.createElement("li");
     item.append(button);
@@ -206,44 +289,33 @@ ui["new-plan"].addEventListener("click", () => {
 });
 ui.refresh.addEventListener("click", () => run(loadList));
 ui.more.addEventListener("click", () => run((current) => loadList(current, nextOffset)));
-ui.request.addEventListener("input", updateControls);
+async function sendTurn(request, current) {
+  if (!request) return;
+  status("Đang xử lý yêu cầu…");
+  let saved;
+  if (record) {
+    saved = await api("/" + record.id + "/turns", "POST", { request, revision: record.revision });
+  } else {
+    if (createAttempt?.request !== request) createAttempt = { request, id: crypto.randomUUID() };
+    saved = await api("", "POST", createAttempt);
+  }
+  if (!current()) return;
+  showRecord(saved.chat);
+  status("Đã lưu cuộc trò chuyện.");
+  await loadList(current);
+}
 
 ui.editor.addEventListener("submit", (event) => {
   event.preventDefault();
-  run(async (current) => {
-    const request = ui.request.value.trim();
-    if (record) {
-      status("Đang xếp lại lịch…");
-      const { itinerary } = await api("/" + record.id + "/preview", "POST", { request, version: record.version });
-      if (!current()) return;
-      showRecord(itinerary);
-      status("Bản xem trước đã sẵn sàng. Hãy xem lại trước khi lưu.");
-      return;
-    }
-    if (createAttempt?.request !== request) createAttempt = { request, id: crypto.randomUUID() };
-    status("Đang xếp và lưu lịch…");
-    const { itinerary } = await api("", "POST", createAttempt);
-    if (!current()) return;
-    showRecord(itinerary);
-    status("Đã lưu lịch vào Lịch của tôi.");
-    await loadList(current);
-  });
+  run((current) => sendTurn(ui.request.value.trim(), current));
 });
-
-ui.commit.addEventListener("click", () => run(async (current) => {
-  status("Đang lưu bản sửa…");
-  const { itinerary } = await api("/" + record.id, "PATCH", { version: record.version });
-  if (!current()) return;
-  showRecord(itinerary);
-  status("Đã lưu bản sửa.");
-  await loadList(current);
-}));
 
 async function start() {
   try {
     const response = await fetch("/api/config");
     if (!response.ok) throw new Error();
     const config = await response.json();
+    hasCatalog = config.hasCatalog;
     const callback = new URL(location.href);
     const callbackFailed = callback.searchParams.has("error") ||
       new URLSearchParams(callback.hash.slice(1)).has("error");

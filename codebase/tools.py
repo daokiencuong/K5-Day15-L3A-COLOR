@@ -1,9 +1,11 @@
 """Nguồn dữ liệu và kiểm tra chỉ đọc cho foodtour COLOR."""
 
 import json
+import os
 from functools import lru_cache
 from pathlib import Path
 
+from catalog_csv import plan_listings, read_csv
 from tracing import tool
 
 
@@ -36,3 +38,12 @@ def tra_giao_thong(day):
 def kiem_lich_trinh(tour, query, itinerary):
     """Kiểm lịch · bộ dữ liệu, ràng buộc và đầu ra · danh sách lý do lỗi · chỉ đọc."""
     return tour.validate(query, itinerary)
+
+
+@tool
+def lap_lich_quan_tham_khao(query, request, progress=None):
+    """Xếp quán thực tế · ràng buộc, mô tả và CSV cục bộ · lịch tham khảo · chỉ đọc."""
+    path = os.environ.get("FOODTOUR_CSV", "").strip()
+    if not path or not Path(path).is_file():
+        return {"status": "thieu_du_lieu", "itinerary": [], "message": "Chưa có CSV cục bộ tại đường dẫn FOODTOUR_CSV."}
+    return plan_listings(query, read_csv(path), request, progress)

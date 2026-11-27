@@ -10,15 +10,12 @@ Hợp đồng (giữ nguyên để khung đo được token):
     cũng được, khung tự cộng token.
     Lỗi gọi model (hết lượt, sai key, mất mạng): cứ để exception bay ra — khung ghi lỗi vào cột error.
 
-Chế độ giả (mặc định khi .env chưa có MODEL_PROVIDER, hoặc MODEL_PROVIDER=fake):
-    trả một câu giả cố định, model "fake", token 0 — để luồng chạy hết từ trước CP2 (guide bước 3.2).
-    Lượt `run.py eval` / `run.py simulate` chạy bằng model giả KHÔNG được tính.
-
-Nối model thật: điền .env (chép từ .env.example), rồi viết nhánh gọi API ở dưới theo docs/connect-model.md
-(có ví dụ OpenAI, Claude, model chạy trên máy, và cách nối nhà cung cấp khác). Không dán API key vào file này.
+MODEL_PROVIDER=anthropic gọi Claude Messages API. Chế độ fake giữ đường chạy ngoại tuyến.
 """
 import json
 import os
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
 
 from foodtour import mock_extract
 from tools import fixture
@@ -41,19 +38,64 @@ def load_env(path=os.path.join(ROOT, ".env")):
 
 
 load_env()
-MODEL_PROVIDER = (os.environ.get("MODEL_PROVIDER") or "fake").strip().lower()
-MODEL_NAME = (os.environ.get("MODEL_NAME") or "").strip()
-API_KEY = (os.environ.get("API_KEY") or "").strip()
+ANTHROPIC_MODEL = "claude-haiku-4-5-20251001"
+ANTHROPIC_MESSAGES = "https://api.anthropic.com/v1/messages"
+EXTRACTION_SCHEMA = {
+    "type": "object",
+    "additionalProperties": False,
+    "properties": {
+        **{key: {"type": "string"} for key in ("date", "start_time", "end_time", "start_point", "end_point", "area_center", "city", "semantic_preference")},
+        **{key: {"type": "integer"} for key in ("budget_vnd", "max_travel_leg_min", "min_review_count", "max_item_price_vnd", "radius_m")},
+        **{key: {"type": "boolean"} for key in ("vegetarian_only", "avoid_rain", "avoid_congestion")},
+        **{key: {"type": "array", "items": {"type": "string"}} for key in ("required_items", "preferred_items", "unmapped_required_items")},
+        "min_rating": {"type": "number"},
+        "intent": {"type": "string", "enum": ["reserve_table", "outside_scope"]},
+        "travel_mode": {"type": "string", "enum": ["walk", "motorbike"]},
+        "snack": {"type": "string", "enum": ["required", "optional"]},
+    },
+}
+
+
+def call_anthropic(system, user, model, key):
+    if not key:
+        raise RuntimeError("Thiếu ANTHROPIC_API_KEY hoặc API_KEY trong cấu hình cục bộ.")
+    payload = {
+        "model": model,
+        "max_tokens": 512,
+        "temperature": 0,
+        "system": system,
+        "messages": [{"role": "user", "content": user}],
+        "output_config": {"format": {"type": "json_schema", "schema": EXTRACTION_SCHEMA}},
+    }
+    request = Request(ANTHROPIC_MESSAGES, data=json.dumps(payload, ensure_ascii=False).encode("utf-8"), headers={
+        "content-type": "application/json",
+        "x-api-key": key,
+        "anthropic-version": "2023-06-01",
+    }, method="POST")
+    try:
+        with urlopen(request, timeout=45) as reply:
+            response = json.load(reply)
+    except HTTPError as error:
+        raise RuntimeError(f"Anthropic Messages API trả HTTP {error.code}.") from None
+    except (URLError, TimeoutError):
+        raise RuntimeError("Không kết nối được Anthropic Messages API trong thời gian chờ.") from None
+    if response.get("stop_reason") != "end_turn":
+        raise RuntimeError("Claude chưa trả về trích xuất hoàn chỉnh.")
+    text = "".join(block["text"] for block in response["content"] if block["type"] == "text")
+    if not isinstance(json.loads(text), dict):
+        raise ValueError("Kết quả trích xuất phải là một đối tượng JSON.")
+    usage = response["usage"]
+    return {"text": text, "model": response["model"], "tokens_in": usage["input_tokens"], "tokens_out": usage["output_tokens"]}
 
 
 @model_call
 def call_model(system: str, user: str) -> dict:
-    if MODEL_PROVIDER == "fake":
+    key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
+    provider = (os.environ.get("MODEL_PROVIDER") or ("anthropic" if key else "fake")).strip().lower()
+    if provider == "fake":
         parsed = mock_extract(user, fixture()["items"])
         return {"text": json.dumps(parsed, ensure_ascii=False), "model": "fake", "tokens_in": 0, "tokens_out": 0}
-
-    # NHÓM VIẾT: gọi model thật ở đây (theo MODEL_PROVIDER, MODEL_NAME, API_KEY) rồi trả đúng 4 khoá.
-    # Ví dụ chép được cho từng nhà cung cấp: docs/connect-model.md mục 2.
-    raise NotImplementedError(
-        "chưa viết phần gọi model thật cho MODEL_PROVIDER=%s trong codebase/ai.py — xem docs/connect-model.md"
-        % MODEL_PROVIDER)
+    if provider == "anthropic":
+        model = os.environ.get("MODEL_NAME", "").strip() or ANTHROPIC_MODEL
+        return call_anthropic(system, user, model, key or os.environ.get("API_KEY", "").strip())
+    raise NotImplementedError(f"Chưa hỗ trợ MODEL_PROVIDER={provider}.")

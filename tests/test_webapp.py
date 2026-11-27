@@ -1,5 +1,6 @@
-"""Regression coverage for the web API with a simulated Supabase HTTPS transport."""
+"""Regression checks for Google sessions using the shared chat store and trip workflow."""
 
+import copy
 import json
 import sys
 import threading
@@ -7,149 +8,165 @@ import unittest
 from http.client import HTTPConnection
 from http.server import ThreadingHTTPServer
 from pathlib import Path
-from types import SimpleNamespace
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "codebase"))
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT / "codebase"), str(ROOT / "eval")]
 
 from agent import answer
-from webapp import Supabase, make_handler
+from catalog_csv import plan_listings
+from chat_store import ChatStore, ChatStoreError
+from check_trip import rows
+from webapp import make_handler
 
 
-REQUEST = "Ngày 28/11/2026, ngân sách 200k, đi bộ và ăn phở bò."
-REVISED = "Ngày 28/11/2026, ngân sách 250k, đi bộ và ăn phở bò, có bữa nhẹ."
+REQUEST = "Quán thật: Ngày 28/11/2026, xếp ba bữa ở Hà Nội, đi bộ và ngân sách 350.000 đồng."
 PUBLIC_KEY = "sb_publishable_test"
-SECRET_KEY = "sb_secret_test"
+PROJECT_URL = "https://project.supabase.co"
 
 
-class WebApiTest(unittest.TestCase):
+class WebChatChecks(unittest.TestCase):
     def setUp(self):
-        model = patch("ai.MODEL_PROVIDER", "fake")
-        model.start()
-        self.addCleanup(model.stop)
-        self.owner_a, self.owner_b = str(uuid4()), str(uuid4())
-        self.accounts = {"token-a": self.owner_a, "new-token-a": self.owner_a, "token-b": self.owner_b}
-        self.rows = {}
-        self.id = str(uuid4())
-        self.path = "/" + self.id
-        self.transport = patch("webapp.HTTPSConnection")
-        upstream = self.transport.start().return_value
-        self.addCleanup(self.transport.stop)
-        upstream.request.side_effect = self.request_supabase
-        upstream.getresponse.side_effect = lambda: self.upstream_response
-        supabase = Supabase("https://project.supabase.co", PUBLIC_KEY, SECRET_KEY)
-        self.server = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(supabase, answer))
+        owner_a, owner_b = str(uuid4()), str(uuid4())
+        self.accounts = {"token-a": owner_a, "renewed-a": owner_a, "token-b": owner_b}
+        self.chats = {}
+        self.messages = {}
+        self.chat_id = str(uuid4())
+        self.path = "/" + self.chat_id
+        self.patch(patch.dict("os.environ", {"MODEL_PROVIDER": "fake", "FOODTOUR_CSV": ""}))
+        self.patch(patch("catalog_csv.relevance", side_effect=lambda documents, _: {
+            document: float(index) for index, document in enumerate(documents)
+        }))
+
+        def supabase_request(store, path, data=None, **options):
+            self.assertEqual((store.url, store.key), (PROJECT_URL, PUBLIC_KEY))
+            return self.request_supabase(store.access_token, path, data, options)
+
+        self.patch(patch.object(ChatStore, "request", new=supabase_request))
+        catalog = rows()
+
+        def planner(query, request, progress):
+            return plan_listings(query, catalog, request, progress)
+
+        project = ChatStore(PROJECT_URL, PUBLIC_KEY)
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(project, answer, planner))
         self.addCleanup(self.server.server_close)
         thread = threading.Thread(target=self.server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True)
         thread.start()
         self.addCleanup(thread.join)
         self.addCleanup(self.server.shutdown)
 
-    def request_supabase(self, method, url, body, headers):
-        target = urlsplit(url)
-        token = headers.get("Authorization", "").removeprefix("Bearer ")
-        owner = self.accounts.get(token)
-        code = 200
-        if target.path == "/auth/v1/user":
-            self.assertEqual(headers["apikey"], PUBLIC_KEY)
-            data = {"id": owner, "role": "authenticated", "identities": [{"provider": "google"}]}
-            code = 200 if owner else 401
-        else:
-            self.assertEqual(target.path, "/rest/v1/itineraries")
-            query = {key: value[0] for key, value in parse_qs(target.query).items()}
-            if method == "POST":
-                self.assertEqual(headers["apikey"], SECRET_KEY)
-                self.assertIn("resolution=ignore-duplicates", headers["Prefer"])
-                new = json.loads(body)
-                self.assertIn(new["owner_id"], self.accounts.values())
-                data = []
-                if new["id"] not in self.rows:
-                    row = {**new, "pending": None, "version": 1, "updated_at": "2026-11-28T00:00:00Z"}
-                    self.rows[new["id"]] = row
-                    data = [row]
-            else:
-                filters = {key: value[3:] for key, value in query.items() if value.startswith("eq.")}
-                self.assertIn("owner_id", filters)
-                data = [row for row in self.rows.values() if all(str(row[key]) == value for key, value in filters.items())]
-                if method == "GET":
-                    self.assertEqual(headers["apikey"], PUBLIC_KEY)
-                    self.assertEqual(filters["owner_id"], owner)
-                else:
-                    self.assertEqual(method, "PATCH")
-                    self.assertEqual(headers["apikey"], SECRET_KEY)
-                    self.assertIn("version", filters)
-                    for row in data:
-                        row.update(json.loads(body))
-            data = [{key: row[key] for key in query["select"].split(",")} for row in data]
-        response = json.dumps(data).encode()
-        self.upstream_response = SimpleNamespace(status=code, read=lambda: response)
+    def patch(self, context):
+        context.start()
+        self.addCleanup(context.stop)
 
-    def call(self, method="GET", path="", body=None, token="token-a"):
-        connection = HTTPConnection("127.0.0.1", self.server.server_port, timeout=3)
+    def request_supabase(self, token, path, data, options):
+        owner = self.accounts.get(token)
+        if not owner:
+            raise ChatStoreError("Phiên đăng nhập hết hạn.", 401)
+        target = urlsplit(path)
+        query = {key: values[0] for key, values in parse_qs(target.query).items()}
+        if target.path == "/auth/v1/user":
+            return {"id": owner}
+        if target.path == "/rest/v1/foodtour_chats":
+            if data is not None:
+                self.assertTrue(options["representation"])
+                self.assertEqual(set(data), {"id", "title"})
+                if data["id"] in self.chats:
+                    raise ChatStoreError("Mã chat đã tồn tại.", 409)
+                row = {**data, "user_id": owner, "revision": 0, "trip_state": {}, "updated_at": "2026-11-28T00:00:00Z"}
+                self.chats[row["id"]] = row
+                self.messages[row["id"]] = []
+                return [copy.deepcopy(row)]
+            visible = [row for row in self.chats.values() if row["user_id"] == owner]
+            if "id" in query:
+                visible = [row for row in visible if "eq." + row["id"] == query["id"]]
+            else:
+                offset = int(query["offset"])
+                visible = visible[offset:offset + int(query["limit"])]
+            return [{key: copy.deepcopy(row[key]) for key in query["select"].split(",")} for row in visible]
+        if target.path == "/rest/v1/foodtour_messages":
+            chat_id = query["chat_id"].removeprefix("eq.")
+            if self.chats.get(chat_id, {}).get("user_id") != owner:
+                return []
+            return copy.deepcopy(list(reversed(self.messages[chat_id][-20:])))
+        self.assertEqual(target.path, "/rest/v1/rpc/foodtour_save_turn")
+        row = self.chats[data["p_chat_id"]]
+        if row["user_id"] != owner or row["revision"] != data["p_revision"]:
+            raise ChatStoreError("Chat đã thay đổi.", 409)
+        self.messages[row["id"]].extend([
+            {"role": "user", "content": data["p_user"]},
+            {"role": "assistant", "content": data["p_assistant"]},
+        ])
+        row["revision"] += 1
+        row["trip_state"] = copy.deepcopy(data["p_state"])
+        return row["revision"]
+
+    def call(self, method="GET", path="", body=None, token="token-a", base="/api/chats"):
+        connection = HTTPConnection("127.0.0.1", self.server.server_port, timeout=5)
         headers = {"Authorization": "Bearer " + token} if token else {}
         if body is not None:
             headers["Content-Type"] = "application/json"
         try:
-            connection.request(method, "/api/itineraries" + path, json.dumps(body) if body is not None else None, headers)
+            connection.request(method, base + path, json.dumps(body) if body is not None else None, headers)
             response = connection.getresponse()
             return response.status, json.loads(response.read())
         finally:
             connection.close()
 
-    def create(self):
-        status, result = self.call("POST", body={"id": self.id, "request": REQUEST, "owner_id": self.owner_b})
+    def create(self, request=REQUEST):
+        return self.call("POST", body={"id": self.chat_id, "request": request, "user_id": self.accounts["token-b"]})
+
+    def turn(self, revision, request, token="token-a"):
+        return self.call("POST", self.path + "/turns", {"revision": revision, "request": request}, token)
+
+    def test_reopen_real_trip_and_confirm_revision(self):
+        status, result = self.create()
         self.assertEqual(status, 201, result)
-        return result["itinerary"]
-
-    def test_browser_config_exposes_only_publishable_key(self):
-        connection = HTTPConnection("127.0.0.1", self.server.server_port, timeout=3)
-        try:
-            connection.request("GET", "/api/config")
-            response = connection.getresponse()
-            self.assertEqual(response.status, 200)
-            self.assertEqual(json.loads(response.read()), {
-                "url": "https://project.supabase.co", "publishableKey": PUBLIC_KEY,
-            })
-        finally:
-            connection.close()
-
-    def test_reopen_preview_and_confirm(self):
-        original = self.create()
-        status, result = self.call(path=self.path, token="new-token-a")
-        self.assertEqual((status, result["itinerary"]), (200, original))
-        status, result = self.call("POST", self.path + "/preview", {"request": REVISED, "version": 1})
+        original = result["chat"]
+        self.assertEqual(original["active"]["status"], "lich_tham_khao")
+        self.assertEqual(self.call(path=self.path, token="renewed-a")[1]["chat"], original)
+        status, result = self.turn(1, "Đổi bữa trưa", "renewed-a")
         self.assertEqual(status, 200, result)
-        preview = result["itinerary"]
-        self.assertEqual(preview["plan"], original["plan"])
-        self.assertEqual(preview["pending"]["request_text"], REVISED)
-        self.assertEqual(self.call(path=self.path, token="new-token-a")[1]["itinerary"], preview)
-        self.assertEqual(self.call("PATCH", self.path, {"version": 1})[0], 409)
-        status, result = self.call("PATCH", self.path, {"version": 2, "plan": {"status": "untrusted"}})
+        preview = result["chat"]
+        self.assertEqual(preview["active"], original["active"])
+        proposed = preview["options"][0]["plan"]["itinerary"]
+        self.assertNotEqual(proposed, original["active"]["itinerary"])
+        self.assertEqual(self.call(path=self.path)[1]["chat"], preview)
+        self.assertEqual(self.turn(1, "Chọn lịch 1")[0], 409)
+        status, result = self.turn(2, "Chọn lịch 1")
         self.assertEqual(status, 200, result)
-        self.assertEqual(result["itinerary"]["plan"], preview["pending"]["plan"])
-        self.assertIsNone(result["itinerary"]["pending"])
-        self.assertEqual(self.call(path=self.path)[1]["itinerary"]["request_text"], REVISED)
+        saved = self.call(path=self.path)[1]["chat"]
+        self.assertEqual((saved["revision"], saved["active"]["itinerary"], saved["options"]), (3, proposed, []))
+        self.assertEqual([row["role"] for row in saved["messages"]], ["user", "assistant"] * 3)
 
-    def test_other_account_cannot_read_or_change_itinerary(self):
-        self.create()
-        self.assertEqual(self.call(token="token-b")[1]["itineraries"], [])
+    def test_other_account_cannot_read_or_change_chat(self):
+        self.assertEqual(self.create()[0], 201)
+        self.assertEqual(self.call(token="token-b")[1]["chats"], [])
         self.assertEqual(self.call(path=self.path, token="token-b")[0], 404)
-        self.assertEqual(self.call("POST", self.path + "/preview", {"version": 1, "request": REVISED}, "token-b")[0], 404)
-        self.assertEqual(self.call("PATCH", self.path, {"version": 1}, "token-b")[0], 404)
+        self.assertEqual(self.turn(1, "Đổi bữa trưa", "token-b")[0], 404)
         self.assertEqual(self.call(token="expired")[0], 401)
         self.assertEqual(self.call(token=None)[0], 401)
 
-    def test_unplannable_requests_and_create_retries(self):
-        status, result = self.call("POST", body={"id": self.id, "request": "Tôi muốn đi ăn."})
-        self.assertEqual((status, result["plan"]["status"]), (422, "can_lam_ro"))
-        self.assertEqual(self.rows, {})
-        original = self.create()
-        self.assertEqual(self.create(), original)
-        status, result = self.call("POST", self.path + "/preview", {"version": 1, "request": "Tôi muốn đi ăn."})
-        self.assertEqual((status, result["plan"]["status"]), (422, "can_lam_ro"))
-        self.assertEqual(self.call(path=self.path)[1]["itinerary"], original)
+    def test_creation_retry_and_sample_plan_persistence(self):
+        sample = "Lập lịch ăn ngày 28/11/2026, ngân sách 200k, đi bộ và ăn phở bò."
+        status, result = self.create(sample)
+        self.assertEqual(status, 201, result)
+        original = result["chat"]
+        self.assertEqual(original["active"]["status"], "lich_hop_le")
+        self.assertEqual(self.create(sample), (200, result))
+        for revision in range(1, 12):
+            self.assertEqual(self.turn(revision, "Kể cho tôi chuyện cổ tích")[0], 200)
+        reopened = self.call(path=self.path)[1]["chat"]
+        self.assertEqual(reopened["active"], original["active"])
+        self.assertNotEqual(reopened["messages"], original["messages"])
+
+    def test_config_contains_only_public_connection_settings(self):
+        self.assertEqual(self.call(base="/api/config"), (200, {
+            "url": PROJECT_URL, "publishableKey": PUBLIC_KEY, "hasCatalog": False,
+        }))
 
 
 if __name__ == "__main__":
