@@ -3,8 +3,8 @@
 import json
 
 from ai import call_model
-from foodtour import Foodtour
-from tools import kiem_lich_trinh, tra_danh_muc, tra_giao_thong, tra_thoi_tiet
+from foodtour import Foodtour, normalized
+from tools import kiem_lich_trinh, lap_lich_quan_tham_khao, tra_danh_muc, tra_giao_thong, tra_thoi_tiet
 from tracing import note
 
 
@@ -24,6 +24,12 @@ SYSTEM = (
 
 
 def answer(text: str) -> dict:
+    prefix, separator, request = text.partition(":")
+    if separator and normalized(prefix.strip()) == "quan that":
+        reply = call_model(SYSTEM + "\nChế độ quán thật không có mã món. Ghi các món bắt buộc chưa ánh xạ nếu được yêu cầu.", request.strip())
+        output = lap_lich_quan_tham_khao(json.loads(reply["text"]))
+        note("dừng: " + output["status"])
+        return {"output": json.dumps(output, ensure_ascii=False, indent=2)}
     catalog = tra_danh_muc()
     item_codes = {item["id"]: item["dish"] for item in catalog["items"]}
     reply = call_model(SYSTEM + "\nMã món: " + json.dumps(item_codes, ensure_ascii=False), text)
