@@ -41,9 +41,9 @@ def kiem_lich_trinh(tour, query, itinerary):
 
 
 @tool
-def lap_lich_quan_tham_khao(query, request):
+def lap_lich_quan_tham_khao(query, request, progress=None):
     """Xếp quán thực tế · ràng buộc, mô tả và CSV cục bộ · lịch tham khảo · chỉ đọc."""
     path = os.environ.get("FOODTOUR_CSV", "").strip()
     if not path or not Path(path).is_file():
         return {"status": "thieu_du_lieu", "itinerary": [], "message": "Chưa có CSV cục bộ tại đường dẫn FOODTOUR_CSV."}
-    return plan_listings(query, read_csv(path), request)
+    return plan_listings(query, read_csv(path), request, progress)

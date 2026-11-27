@@ -104,6 +104,8 @@ Khi đủ thông tin, khách nhận lịch và tổng chi. Khi thiếu ngày ho�
 
 CP3 có hai đường chạy. Benchmark giữ danh mục cố định và dùng Claude để trích xuất. Chế độ `Quán thật:` đọc CSV cục bộ, dùng embedding để tìm quán theo ý khách, rồi dùng Python áp giờ, giá và ngân sách khi xếp lịch tham khảo. Có thể lọc quán theo bán kính quanh một điểm hoặc theo khoảng cách đến đoạn thẳng A–B, tính cả chặng cuối đến B. Claude nhận câu người dùng nhập, còn embedding xử lý tên, loại và địa chỉ quán trên máy. Chế độ này chưa xác nhận tuyến đường, giờ bán món, mưa và giao thông. [Hướng dẫn chạy và nộp CP3](docs/cp3.md).
 
+Sau CP2, nhánh `Quán thật:` thêm trạng thái trong phiên terminal. Người dùng báo bữa đã ăn, sự cố, giờ và vị trí hiện tại. Python giữ bữa đã hoàn tất và điểm dừng được giữ, sau đó tạo bản đề xuất cho phần còn lại. Có thể chọn lịch sát sở thích hoặc một phương án khả thi khác. Nếu không có lịch, hệ thống thử nới một điều kiện và hiển thị kết quả kiểm. Lịch đang dùng chỉ cập nhật khi người dùng xác nhận và phương án qua kiểm lại. [Kịch bản demo và các ca kiểm riêng](docs/cp3.md#đổi-lịch-giữa-chuyến).
+
 [Benchmark CP2](eval/benchmark.csv) có 30 ca với đầu vào chuẩn dạng JSON. Bộ chấm lấy ràng buộc từ cột `input_gold` thay vì dùng lại cách AI hiểu câu hỏi. Với ca có lịch, chấp nhận mọi lịch thỏa các luật cứng. Với ca còn lại, đối chiếu trạng thái và ít nhất một mã lý do hoặc trường cần hỏi đã quy định trong CSV.
 
 Có 10/30 ca dựa trên lời khách hoặc dữ liệu công khai. Cột `source` ghi nguồn trực tiếp và chi tiết nào của nguồn được đưa vào tình huống. Câu hỏi được diễn đạt lại bằng tiếng Việt. Các tham số được thêm để chạy thử, như ngày đi hoặc ngân sách, được ghi rõ trong nguồn từng ca. Đáp án vẫn chấm theo danh mục giả lập `hn-solo-fixture-v2`. Các cột đáp án của FT01–FT22 được giữ nguyên. Theo chuẩn §7, bộ 30 ca cần ít nhất 26 ca đạt và 0 lịch vi phạm được trả cho khách.
@@ -148,6 +150,7 @@ Ca `FT15` minh họa chờ hết mưa mới khởi hành. Ca `FT22` minh họa �
 |---|---|---|
 | 27/11/2026, sau CP2 | Nối Claude, thêm đường chạy CSV cục bộ và mẫu bằng chứng CP3 | Giữ benchmark và ngưỡng CP2. Danh mục mới có 228 quán và thiếu dữ liệu theo món. |
 | 27/11/2026, sau CP2 | Thêm embedding cục bộ cho nhánh quán thật | Xếp quán theo mô tả của khách, vẫn dùng trường có cấu trúc để kiểm ràng buộc. |
+| 28/11/2026, sau CP2 | Xếp lại giữa chuyến, hai phương án và gợi ý nới một điều kiện | Giữ bữa đã ăn và những điểm cần giữ, hỏi khi thiếu dữ liệu, kiểm lại trước khi cập nhật. Bộ 30 ca và chuẩn CP2 giữ nguyên. |
 
 **Sau CP4 (đến 23:59 Thứ Bảy 28/11)** (sửa theo góp ý — không sửa chuẩn "đạt", câu thử, số bằng chứng, kết quả các lượt đã chạy)
 

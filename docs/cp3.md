@@ -26,6 +26,25 @@ Ví dụ lọc địa lý trong chế độ `Quán thật:`
 
 Có thể dùng điểm mốc có sẵn, tên hoặc địa chỉ trùng trong CSV, hoặc nhập tọa độ `vĩ độ, kinh độ`. Hệ thống hỏi lại nếu chưa tìm được điểm. Mốc Nhà hát Lớn lấy từ [Kho dữ liệu Văn hóa số Quốc gia](https://cdt.gov.vn/data/nha-hat-lon-ha-noi).
 
+## Đổi lịch giữa chuyến
+
+Nhập trong **cùng một phiên** `python run.py`:
+
+```text
+Quán thật: Ngày 28/11/2026 ở Hà Nội, đi bộ và xếp ba bữa trong 400.000 đồng, ưu tiên món Hàn.
+Đổi lịch: Đã ăn sáng, quán trưa hết món, đang ở Nhà hát Lớn lúc 12:05, còn 240.000 đồng, giữ bữa tối.
+Xem lịch
+Chọn lịch 1
+```
+
+- Lần tạo đầu hiển thị lịch mặc định sát sở thích. Khi có một lịch khác qua bộ kiểm, terminal hiển thị lựa chọn thứ hai. Nhãn `it_di_bo` chỉ xuất hiện nếu tổng phút đi thực sự thấp hơn lịch mặc định.
+- Khi đổi giữa chuyến, ghi bữa đã ăn, giờ và vị trí hiện tại. Có thể ghi `ăn xong bữa sáng lúc 10:30` nếu giờ thực tế khác giờ trên lịch. Khi đổi một bữa cụ thể, hệ thống giữ quán và giờ của các bữa còn lại, trừ bữa bạn chủ động bỏ hoặc đã ăn.
+- `Xem lịch` xem phương án đang dùng. `Chọn lịch 1` và `Chọn lịch 2` kiểm lại phương án được chọn trên CSV rồi mới áp dụng. Có thể nói `Bỏ bữa trưa`, `Thêm lại bữa trưa`, `Thêm bữa nhẹ` hoặc nhập sở thích mới cho phần còn lại.
+- Khi không tìm được lịch, hệ thống thử nới đúng một điều kiện, như cộng 200 m vào bán kính hoặc tăng giới hạn phút mỗi chặng. Chỉ hiện gợi ý khi lần thử thực sự xếp được lịch. Nhập `Áp dụng gợi ý` để kiểm lại và xác nhận.
+- Sự cố như quán hết món hoặc đóng cửa do khách báo. Bộ lập lịch loại quán đó trong phiên. Khi chưa biết đang ở đâu, giờ nào, hoặc dữ liệu thời tiết hay dị ứng cần xác minh, hệ thống báo thiếu hoặc hỏi lại.
+
+Lịch đang dùng và bản đề xuất được giữ trong bộ nhớ của phiên terminal. Kiểm 8 tình huống riêng bằng `python eval/check_trip.py -v`. Bộ 30 ca chấm chính giữ nguyên.
+
 ## Đo lượt 1
 
 ```powershell

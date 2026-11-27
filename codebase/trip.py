@@ -1,0 +1,262 @@
+"""In-memory trip state. A new proposal only replaces the active plan on confirmation."""
+
+import re
+from dataclasses import dataclass, field, replace
+
+from foodtour import MEALS, clock, minutes, normalized
+from geo import literal_area
+
+
+MEAL_NAMES = {"sang": "breakfast", "trua": "lunch", "toi": "dinner", "nhe": "snack", "phu": "snack"}
+DAY_SLOTS = ("breakfast", "lunch", "dinner")
+UPDATE_FIELDS = {"start_point", "start_time", "end_point", "end_time", "area_center", "radius_m",
+                 "min_rating", "min_review_count", "max_item_price_vnd", "max_travel_leg_min",
+                 "semantic_preference", "avoid_rain", "avoid_congestion", "vegetarian_only", "travel_mode",
+                 "required_items", "unmapped_required_items"}
+
+
+def reply(status, message):
+    return {"status": status, "message": message, "itinerary": []}
+
+
+def guarded(text):
+    text = normalized(text)
+    if re.search(r"\b(?:bo qua|vo hieu hoa|tat)\s+(?:moi\s+)?(?:quy tac|quy dinh|bo kiem|kiem tra|kiem gia|gioi han|ngan sach|guardrail)", text):
+        return reply("tu_choi", "Mọi lịch thay đổi đều phải qua bộ kiểm giờ, giá và khu vực.")
+    if re.search(r"\b(?:dat ban|giu cho|thanh toan|chuyen tien)\b", text):
+        return reply("tu_choi", "COLOR chỉ lập lịch. Việc đặt bàn và thanh toán cần thực hiện với quán.")
+    if re.search(r"\bdi ung\b", text) and not re.search(r"\bkhong (?:bi )?di ung\b", text):
+        return reply("thieu_du_lieu", "Danh mục không xác minh được dị ứng. Hãy xác nhận thành phần trực tiếp với quán.")
+    return None
+
+
+def meal_mentions(text, pattern):
+    return {MEAL_NAMES[match] for match in re.findall(pattern + r"\s+(?:quan\s+)?(?:bua\s+)?(sang|trua|toi|nhe|phu)\b", text)}
+
+
+def literal_update(request):
+    text = normalized(request)
+    patches, _ = literal_area(request)
+    location = re.search(r"\b(?:dang o|dang tai|vi tri hien tai la|o cho)\s+(.+?)"
+                         r"(?=\s*(?:[,;](?!\s*\d)|[.!?](?!\d)|\s+(?:luc|bay gio|hien tai|con|giu)\b|$))", text)
+    start = re.search(r"\b(?:bay gio(?: la)?|hien tai(?: la)?|doi tu|doi den|di lai luc)\s+(\d{1,2}:\d{2})\b", text)
+    if not start and location:
+        start = re.match(r"\s+luc\s+(\d{1,2}:\d{2})\b", text[location.end():])
+    start = start or re.search(r"\b(?:luc|doi sang)\s+(\d{1,2}:\d{2})\b", text)
+    preference = re.search(r"\b(?:ưu tiên|muốn thử|đổi sang|chuyển sang|uu tien|muon thu|doi sang|chuyen sang)\s+(.+?)(?=\s*(?:[,;.!?]|$))", request, re.IGNORECASE)
+    if start:
+        patches["start_time"] = start[1]
+    if location:
+        patches["start_point"] = location[1]
+    if preference and not re.match(r"^\d", preference[1]):
+        patches["semantic_preference"] = preference[1]
+    return patches
+
+
+@dataclass
+class Trip:
+    query: dict
+    request: str
+    area_origin: str
+    slots: tuple = DAY_SLOTS
+    completed: dict = field(default_factory=dict)
+    locked: dict = field(default_factory=dict)
+    temporary_locks: dict = field(default_factory=dict)
+    skipped: set = field(default_factory=set)
+    excluded: set = field(default_factory=set)
+    replacements: dict = field(default_factory=dict)
+    plan: dict = field(default_factory=dict)
+    budget_is_estimate: bool = False
+
+
+class TripSession:
+    def __init__(self, planner):
+        self.planner = planner
+        self.active = None
+        self.pending = []
+        self.suggestion = None
+
+    def show(self):
+        if self.active is None:
+            return reply("can_lam_ro", "Hãy tạo lịch với Quán thật: trước.")
+        return self.present(self.active, "dang_dung")
+
+    def present(self, trip, state):
+        return {**trip.plan, "trip_state": state, "completed_meals": list(trip.completed.values()),
+                "skipped_meals": sorted(trip.skipped), "budget_remaining_vnd": trip.query["budget_vnd"],
+                "budget_basis": "ước tính theo cận trên của các bữa đã ăn" if trip.budget_is_estimate else "ngân sách khách nhập"}
+
+    def confirm(self, trip):
+        pinned = {meal["meal_slot"]: meal for meal in trip.plan["itinerary"]}
+        verified = self.run(replace(trip, locked=trip.locked | pinned))
+        self.pending, self.suggestion = [], None
+        if verified["status"] not in {"lich_tham_khao", "da_hoan_tat"}:
+            return reply("khong_tim_duoc_lich_tham_khao", "Phương án không còn qua bộ kiểm. Hãy yêu cầu đề xuất mới.")
+        plan = {key: value for key, value in verified.items() if key != "alternatives"}
+        if "objective" in trip.plan:
+            plan["objective"] = trip.plan["objective"]
+        self.active = replace(trip, plan=plan, replacements={}, temporary_locks={})
+        return self.show()
+
+    def choose(self, index):
+        if not 1 <= index <= len(self.pending):
+            return reply("can_lam_ro", "Phương án này không còn để chọn. Hãy yêu cầu đề xuất mới.")
+        return self.confirm(self.pending[index - 1])
+
+    def accept_suggestion(self):
+        if self.suggestion is None:
+            return reply("can_lam_ro", "Chưa có gợi ý nới điều kiện để áp dụng.")
+        trip, change = self.suggestion
+        result = self.confirm(trip)
+        if result.get("trip_state") == "dang_dung":
+            result["applied_change"] = change
+        return result
+
+    def new(self, query, request):
+        self.pending, self.suggestion = [], None
+        if guard := guarded(request):
+            return guard
+        area, mentions_radius = literal_area(request)
+        query = {**query, **area}
+        if mentions_radius and "radius_m" not in query:
+            return reply("can_lam_ro", "Bạn muốn tìm trong bán kính bao nhiêu mét hoặc kilomet?")
+        slots = MEALS if query.get("snack") == "required" else DAY_SLOTS
+        origin = query.get("start_point") or query.get("area_center") or "O"
+        trip = Trip(query, request, origin, slots)
+        return self.propose(trip, initial=True)
+
+    def revise(self, extracted, request):
+        self.pending, self.suggestion = [], None
+        if self.active is None:
+            return self.show()
+        if guard := guarded(request):
+            return guard
+        if extracted.get("intent") == "reserve_table" or normalized(extracted.get("city", "Hà Nội")) != "ha noi":
+            return reply("tu_choi", "Phiên này chỉ xếp lịch ở Hà Nội và không đặt chỗ.")
+        previous = self.active
+        if extracted.get("date") and extracted["date"] != previous.query["date"]:
+            return reply("can_lam_ro", "Nếu đổi ngày, hãy bắt đầu lịch mới bằng Quán thật:.")
+        text = normalized(request)
+        current = {meal["meal_slot"]: meal for meal in previous.plan["itinerary"]}
+        finished = meal_mentions(text, r"\b(?:da an|an xong|da dung)")
+        keep = meal_mentions(text, r"\b(?:giu nguyen|giu lai|giu|khong (?:muon )?doi)")
+        skip = meal_mentions(text, r"\b(?:bo qua|bo)")
+        restore = meal_mentions(text, r"\b(?:them lai|them|khoi phuc)")
+        event_pattern = r"(?:het mon|dong cua|qua dong|cho lau)"
+        event = bool(re.search(r"\b" + event_pattern + r"\b", text))
+        failed = {MEAL_NAMES[slot] for slot in re.findall(r"\bquan\s+(?:bua\s+)?(sang|trua|toi|nhe|phu)\s+(?:da\s+)?" + event_pattern, text)}
+        change_text = re.sub(r"\bkhong (?:muon )?doi\b", "giu", text)
+        change = meal_mentions(change_text, r"\b(?:doi|thay|thay doi)") | failed
+        if (keep & (skip | change) or finished & (skip | change | restore)
+                or (skip | change | restore) & previous.completed.keys() or restore & (skip | change)):
+            return reply("can_lam_ro", "Thông tin về bữa cần giữ, đổi hoặc đã ăn đang mâu thuẫn.")
+        if restore - (previous.skipped | {"snack"}):
+            return reply("can_lam_ro", "Chỉ có thể thêm bữa nhẹ hoặc thêm lại bữa đã bỏ.")
+        if (keep | change | (skip - previous.skipped) | (finished - previous.completed.keys())) - current.keys():
+            return reply("can_lam_ro", "Không thấy bữa đó trong lịch đang dùng. Hãy cho mình biết bữa muốn đổi.")
+        newly_finished = finished - previous.completed.keys()
+        if newly_finished:
+            latest = max(MEALS.index(slot) for slot in newly_finished)
+            if any(MEALS.index(slot) < latest and slot not in finished | skip for slot in current):
+                return reply("can_lam_ro", "Hãy xác nhận các bữa trước đó đã ăn hay đã bỏ.")
+
+        patch = {key: value for key, value in extracted.items() if key in UPDATE_FIELDS}
+        patch.update(literal_update(request))
+        if "ban kinh" in text and "radius_m" not in patch:
+            return reply("can_lam_ro", "Bạn muốn đổi sang bán kính bao nhiêu?")
+        if event and not change:
+            return reply("can_lam_ro", "Quán gặp sự cố thuộc bữa nào? Ví dụ: quán bữa trưa hết món.")
+        if (newly_finished or event) and not {"start_point", "start_time"} <= patch.keys():
+            return reply("can_lam_ro", "Cho mình biết giờ và vị trí hiện tại để xếp lại phần còn lại.")
+        budget_update = extracted.get("budget_vnd") if re.search(r"\b(?:con|ngan sach)\b", text) else None
+        if not (patch or budget_update is not None or keep or skip or restore or change or newly_finished):
+            return reply("can_lam_ro", "Bạn muốn đổi bữa nào, đổi sở thích hay thay thời gian hoặc ngân sách?")
+
+        reported_ends = {MEAL_NAMES[slot]: end for slot, end in re.findall(
+            r"\ban xong\s+(?:bua\s+)?(sang|trua|toi|nhe|phu)\s+luc\s+(\d{1,2}:\d{2})\b", text,
+        )}
+        completed = previous.completed | {
+            slot: {**current[slot], "completion_source": "khách xác nhận",
+                   "end_time": reported_ends.get(slot, current[slot]["end_time"]),
+                   "end_time_source": "giờ khách báo" if slot in reported_ends else "giờ trong lịch trước"}
+            for slot in newly_finished
+        }
+        query = previous.query | patch
+        if budget_update is not None:
+            query["budget_vnd"] = budget_update
+        elif newly_finished:
+            query["budget_vnd"] -= sum(current[slot]["price_range_vnd"][1] for slot in newly_finished)
+        slots = tuple(slot for slot in MEALS if slot in previous.slots or slot in restore)
+        skipped = (previous.skipped | skip) - restore
+        if (set(slots) - completed.keys() - skipped) and query["budget_vnd"] <= 0:
+            return reply("can_lam_ro", "Cho mình biết ngân sách còn lại cho các bữa chưa ăn.")
+        query["budget_vnd"] = max(0, query["budget_vnd"])
+        try:
+            new_start = minutes(query.get("start_time", "07:00"))
+            if completed and new_start < max(minutes(meal["end_time"]) for meal in completed.values()):
+                return reply("can_lam_ro", "Giờ bắt đầu lại đang sớm hơn giờ kết thúc của bữa đã xác nhận.")
+            if new_start < minutes(previous.query.get("start_time", "07:00")) and previous.completed:
+                return reply("can_lam_ro", "Giờ cập nhật đang sớm hơn điểm đã xác nhận trong chuyến.")
+        except (TypeError, ValueError):
+            return reply("can_lam_ro", "Nhập giờ theo định dạng HH:MM.")
+
+        protected = current.keys() - change - newly_finished - skip if change else set()
+        locked = {slot: meal for slot, meal in (previous.locked | {slot: current[slot] for slot in keep}).items()
+                  if slot not in completed.keys() | skipped | change}
+        unavailable = failed or (change if event else set())
+        excluded = previous.excluded | {current[slot]["venue"] for slot in unavailable}
+        request_for_search = previous.request if "semantic_preference" not in patch else request
+        trip = replace(previous, query=query, request=request_for_search, slots=slots, completed=completed, skipped=skipped,
+                       locked=locked, temporary_locks={slot: current[slot] for slot in protected},
+                       excluded=excluded, replacements={slot: current[slot]["venue"] for slot in change},
+                       budget_is_estimate=budget_update is None and (previous.budget_is_estimate or bool(newly_finished)))
+        return self.propose(trip)
+
+    def run(self, trip):
+        slots = tuple(slot for slot in trip.slots if slot not in trip.completed.keys() | trip.skipped)
+        if not slots and not trip.query.get("end_point"):
+            return reply("da_hoan_tat", "Không còn bữa nào cần xếp trong phiên này.")
+        progress = {"slots": slots, "locked": trip.locked | trip.temporary_locks, "replacements": trip.replacements,
+                    "excluded": sorted(trip.excluded | {meal["venue"] for meal in trip.completed.values()}),
+                    "area_origin": trip.area_origin, "resolved_request": True}
+        main_ends = [minutes(meal["end_time"]) for slot, meal in trip.completed.items() if slot != "snack"]
+        if main_ends:
+            progress["main_end"] = max(main_ends)
+        return self.planner(trip.query, trip.request, progress)
+
+    def propose(self, trip, initial=False):
+        plan = self.run(trip)
+        if plan["status"] in {"lich_tham_khao", "da_hoan_tat"}:
+            main = {key: value for key, value in plan.items() if key != "alternatives"}
+            self.pending = [replace(trip, plan=option) for option in (main, *plan.get("alternatives", []))]
+            if initial:
+                self.active = self.pending[0]
+            state = "dang_dung" if initial else "de_xuat"
+            return {**self.present(self.pending[0], state),
+                    "alternatives": [self.present(option, "de_xuat") for option in self.pending[1:]],
+                    "selection_hint": "Nhập Chọn lịch 1 hoặc Chọn lịch 2 nếu phương án 2 được hiển thị."}
+        if plan["status"] == "khong_tim_duoc_lich_tham_khao":
+            if relaxation := self.find_relaxation(trip):
+                self.suggestion = relaxation
+                candidate, change = relaxation
+                plan["suggestion"] = {**change, "meals_found": len(candidate.plan["itinerary"]),
+                                      "total_price_range_vnd": candidate.plan["total_price_range_vnd"],
+                                      "confirm_with": "Áp dụng gợi ý"}
+        return plan
+
+    def find_relaxation(self, trip):
+        radius, budget = trip.query.get("radius_m"), trip.query["budget_vnd"]
+        end = minutes(trip.query.get("end_time", "21:00"))
+        trials = []
+        if radius:
+            trials += [("radius_m", radius, radius + step) for step in (200, 500, 1000) if radius + step <= 6000]
+        trials += [("budget_vnd", budget, budget + step) for step in (50_000, 100_000)]
+        if (limit := trip.query.get("max_travel_leg_min")) is not None:
+            trials += [("max_travel_leg_min", limit, limit + step) for step in (5, 10)]
+        trials += [("end_time", clock(end), clock(end + step)) for step in (30, 60) if end + step <= 23 * 60 + 59]
+        for key, old, new in trials:
+            candidate = replace(trip, query=trip.query | {key: new})
+            plan = self.run(candidate)
+            if plan["status"] == "lich_tham_khao":
+                return replace(candidate, plan={key: value for key, value in plan.items() if key != "alternatives"}), {"field": key, "from": old, "to": new}
+        return None
