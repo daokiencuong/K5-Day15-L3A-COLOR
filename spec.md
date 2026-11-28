@@ -1,6 +1,6 @@
 # AI SPEC · Foodtour Hà Nội một ngày · Nhóm COLOR
 
-Track C · Mini Hackathon AI20K · Hồ sơ CP3
+Track C · Mini Hackathon AI20K · Hồ sơ CP4
 
 ## §0. Phạm vi
 
@@ -130,7 +130,7 @@ python run.py eval
 python eval/grade_mock.py
 ```
 
-Ca `FT15` minh họa chờ hết mưa mới khởi hành. Ca `FT22` kiểm khả năng đổi quán tối để tránh chặng tắc đường. Lượt 1 gọi `claude-sonnet-5-5` đạt 26/30, tương đương 86,7%, và có 0 lịch vi phạm. [Báo cáo lượt 1](eval/report.md). Khi chạy ngoại tuyến, khung lưu `eval/run-mock.csv` để kiểm tra riêng bằng `python eval/grade_mock.py`.
+Ca `FT15` minh họa chờ hết mưa mới khởi hành. Ca `FT22` kiểm khả năng đổi quán tối để tránh chặng tắc đường. Hai lượt dùng `claude-sonnet-5-5` trên cùng 30 câu. Lượt 1 đạt 26/30 (86,7%). Lượt 2 đạt 30/30 (100%). Cả hai có 0 lịch vi phạm. [Báo cáo hai lượt và trace](eval/report.md). Khi chạy ngoại tuyến, khung lưu `eval/run-mock.csv` để kiểm tra riêng bằng `python eval/grade_mock.py`.
 
 ## §7. Chuẩn đạt CP2
 
@@ -139,19 +139,20 @@ Ca `FT15` minh họa chờ hết mưa mới khởi hành. Ca `FT22` kiểm khả
 Định nghĩa máy chấm và các chỉ số phụ có trong [metric_spec.yaml](eval/metric_spec.yaml). Giữ nguyên chuẩn này sau CP2. Khi bổ sung ca cho CP3, dùng cùng phiên bản benchmark để so sánh hai lượt chạy.
 
 ## §8. Chi phí khi dùng thật *(guide 4.2)*
-- Persona + giá: `cost/personas.yaml` · lượt mô phỏng: `cost/simulate-__.csv` (__ phiên)
-- Chi phí / task thành công: __ (model __) · __ (model __)
-- Chi phí / tháng ở quy mô thật: thấp __ · cơ sở __ · cao __ → chi tiết `cost/cost-estimate.md`
-- So với impact / người / tháng (§2): đáng làm không, vì sao:
+- `simulate-1@20261128-141444` đo token trên `claude-sonnet-5-5` ở 50 phiên, seed 42, 0 phiên lỗi. Tỷ lệ đạt lấy từ lượt 2 (30/30). [Giả định persona](cost/personas.yaml) · [CSV](cost/simulate-1.csv).
+- Chi phí mỗi task thành công ở kịch bản cơ sở là **$0.0035** theo giá Claude Haiku 4.5 hoặc **$0.0104** theo giá Claude Sonnet 4.6. Hai mức giá được áp trên cùng lượng token đo được.
+- Chi phí mỗi tháng ở quy mô giả định 100 / 300 / 1.000 người lần lượt là **$0.4394 / $1.32 / $4.39** theo giá Haiku 4.5 và **$1.32 / $3.95 / $13.18** theo giá Sonnet 4.6.
+- Ở mức 100 người, §2 ước tính 300 phút vướng mắc/tháng. Chi phí model thấp đủ để thử tiếp với khách. Cần đo thời gian tiết kiệm thực tế và chi phí kiểm dữ liệu trước khi mở rộng. [Báo cáo chi phí](cost/cost-estimate.md).
 
 ## §9. Rủi ro & an toàn
-- Dữ liệu: đã ẩn danh gì, không thu gì, không đưa gì vào model gói miễn phí:
-- AI **không được** làm gì kể cả khi người dùng yêu cầu:
-- Ai có thể bị hại nếu AI sai, và nhóm chặn thế nào:
+- Hồ sơ chỉ công bố số tổng hợp, trích dẫn đã ẩn danh và benchmark công khai. Khảo sát gốc, thông tin đăng nhập, khóa API và `.env` giữ ngoài repo. Claude nhận phần chat phục vụ xếp lịch. Khi thử hoặc demo, nhập yêu cầu mẫu không chứa dữ liệu nhận diện.
+- Lưu chat trên web dùng tài khoản Google qua Supabase. Chính sách truy cập tại cơ sở dữ liệu giới hạn theo tài khoản. Dịch vụ bản đồ và điều kiện đường đi phụ thuộc cấu hình. [Thiết lập và kiểm tra quyền truy cập](docs/supabase-web.md).
+- Hệ thống lập lịch tham khảo và từ chối đặt bàn, thanh toán hoặc thực hiện yêu cầu ngoài phạm vi. Khách xác nhận trước khi đổi lịch đang dùng. Python kiểm giờ bán, tổng giá và chặng đi, rồi hỏi lại hoặc báo thiếu dữ liệu khi cần. Khách có yêu cầu dị ứng cần xác nhận với quán.
+- Rủi ro với khách gồm đến khi quán đóng, vượt ngân sách hoặc đánh giá sai điều kiện chặng. Giờ bán theo món, giá theo suất và dữ liệu gần thời điểm đi vẫn cần xác minh ở danh mục quán thực tế. Hai lượt benchmark đánh giá riêng trên danh mục cố định.
 
 ## §10. Phân công & changelog
-- Phân công có tên (theo chặng, chia cặp — guide "Cách chia việc"): __
-- Dùng AI vào việc gì (2–3 dòng; chi tiết `docs/ai-usage.md`):
+- Theo [TEAMS.md](TEAMS.md), Đào Kiên Cường điều phối và chốt lát cắt. Vũ Xuân Trường phụ trách nguồn địa điểm, giờ bán và giá. Nguyễn Tuấn Quang tổng hợp bằng chứng người dùng. Nguyễn Lâm Hoàng phụ trách thiết kế luồng và tiêu chí đánh giá.
+- Claude trích xuất yêu cầu khi chạy thử. Codex hỗ trợ đối chiếu nguồn, chạy lệnh đánh giá và mô phỏng, tổng hợp kết quả, cập nhật hồ sơ và dựng slide. Bộ chấm bằng Python đọc đầu ra và trace thật. [Khai báo dùng AI](docs/ai-usage.md).
 - Nhật ký thay đổi — **mọi thay đổi sau CP2 19:30 Thứ Sáu 27/11 phải có dòng ở đây**:
 
 **CP2 → CP4** (vd thu hẹp lát cắt, hỏi thêm người dùng, lần cải tiến trước lượt 2)
@@ -172,6 +173,8 @@ Ca `FT15` minh họa chờ hết mưa mới khởi hành. Ca `FT22` kiểm khả
 | 28/11/2026, sau CP2 | Bỏ dòng mô tả nguồn ở lịch đã lưu | Khung lịch hiển thị các bữa, giá và thời gian đi bộ. Chat giữ thông báo về lịch và nguyên nhân khi chưa xếp được. |
 | 28/11/2026, sau CP2 | Chỉnh thanh nhập và các nút tài khoản | Dấu focus ôm quanh thanh nhập. Các nút gợi ý, gửi và tài khoản dễ phân biệt trên nền sáng và màn hình nhỏ. |
 | 28/11/2026, sau CP2 | Tìm quán trong bán kính trên web | Khách lọc theo từ khóa và khoảng cách đường chim bay, mở chi tiết quán và chỉ đường qua Google Maps. |
+| 28/11/2026, trước CP4 | Đối chiếu ý định đặt bàn với câu gốc trong `6e84603` | Lượt 1 từ chối nhầm FT08, FT13, FT22 và FT26. Lượt 2 xác nhận cả bốn ca đạt và FT11 vẫn từ chối. |
+| 28/11/2026, trước CP4 | Chạy lượt 2, đo chi phí và hoàn thiện slide demo | Ghi kết quả, trace, giả định chi phí và giới hạn của lần đo. |
 
 **Sau CP4 (đến 23:59 Thứ Bảy 28/11)** (sửa theo góp ý — không sửa chuẩn "đạt", câu thử, số bằng chứng, kết quả các lượt đã chạy)
 

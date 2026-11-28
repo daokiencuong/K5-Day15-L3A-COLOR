@@ -5,7 +5,9 @@
 
 Để tiếp tục chat và lịch sau khi đóng terminal, xem [thiết lập Supabase cho COLOR](docs/supabase.md).
 
-# [Tên nhóm] — [Tên lát cắt]
+# COLOR · Hà Nội Ăn Gì?
+
+**Hồ sơ CP4.** Lượt 1 đạt 26/30, lượt 2 đạt 30/30, cả hai có 0 lịch vi phạm. [Spec](spec.md) · [Báo cáo đánh giá](eval/report.md) · [Mô phỏng 50 phiên](cost/cost-estimate.md) · [Slide PDF](demo-slides.pdf) · [Video demo](https://drive.google.com/file/d/1Ybq5dYuIefStmGW4xqGBCsw5ogdRLEVJ/view?usp=sharing).
 
 **Thành viên, lớp, track:** xem [TEAMS.md](TEAMS.md). **Điền TEAMS.md đúng format**: khi chấm và đánh giá, BTC quét file này để ghép điểm cho từng người.
 
@@ -118,14 +120,15 @@ Nhóm dùng stack khác (Node, Streamlit, notebook…): sửa hàm `run_app()` t
 
 | Thành phần | Thật / Giả | Ghi chú |
 |---|---|---|
-| Lời gọi AI ở quyết định trung tâm | **Thật** (bắt buộc từ CP3) | Model: ____ |
-|  |  |  |
+| Trích xuất yêu cầu | **Thật** | Claude Sonnet 5.5 ở cả hai lượt đánh giá |
+| Danh mục, tuyến và điều kiện chặng dùng để chấm | **Giả lập** | Cố định ở `hn-solo-fixture-v2` |
+| Danh mục riêng của bản web | **CSV do nhóm thu thập** | Dùng để lập lịch tham khảo. Giờ bán theo món và điều kiện chặng vẫn cần xác minh. |
 
 ## Dùng AI vào việc gì
 
 2–3 dòng (bắt buộc): nhóm dùng công cụ AI nào để làm gì, người kiểm lại phần nào. Chi tiết: [docs/ai-usage.md](docs/ai-usage.md). Coding agent đọc [AGENTS.md](AGENTS.md).
 
-____
+Claude trích xuất ngày, món, ngân sách và các ràng buộc khi chạy thử. Codex hỗ trợ chạy benchmark và mô phỏng chi phí, kiểm số từ trace, cập nhật đặc tả và dựng slide CP4.
 
 ## File mẫu — điền ở bước nào
 
