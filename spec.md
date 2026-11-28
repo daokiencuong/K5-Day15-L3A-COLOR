@@ -168,6 +168,7 @@ Ca `FT15` minh họa chờ hết mưa mới khởi hành. Ca `FT22` kiểm khả
 | 28/11/2026, sau CP2 | Đổi giờ ghé một quán trong lịch | Kiểm thử web bao phủ cách viết “tối 5h”, giờ đóng cửa, thời gian di chuyển, ngân sách còn lại và yêu cầu giờ mơ hồ. |
 | 28/11/2026, sau CP2 | Đổi sang quán chỉ định, giữ giờ hẹn và xử lý đến trễ | Khách có thể đưa tên hoặc link Maps có thông tin quán, cho phép đổi một bữa khác và xem giờ mới trước khi xác nhận. |
 | 28/11/2026, sau CP2 | Phương án ít đi bộ khi có nguy cơ mưa hoặc tắc đường | So sánh thời gian đi bộ ước tính. Tra dữ liệu chặng tới khi có cấu hình Open-Meteo hoặc Mapbox, báo rõ khi nguồn chưa có kết quả. |
+| 28/11/2026, sau CP2 | Xác nhận rõ phương án khách đã chọn | Chat nêu phương án đang dùng. Giao diện thay câu mô tả CSV trong lịch cũ bằng thông báo về lịch. |
 
 **Sau CP4 (đến 23:59 Thứ Bảy 28/11)** (sửa theo góp ý — không sửa chuẩn "đạt", câu thử, số bằng chứng, kết quả các lượt đã chạy)
 

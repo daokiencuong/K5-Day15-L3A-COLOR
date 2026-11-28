@@ -177,7 +177,9 @@ function parseReply(content) {
 function describe(content) {
   const reply = parseReply(content);
   if (!reply) return content;
-  const headline = reply.message || (reply.trip_state === "de_xuat" ? "Đã xếp phương án đề xuất." : outcomes[reply.status]);
+  const oldCatalogMessage = "Giờ mở quán và khoảng giá lấy từ CSV. Hãy xác nhận giờ bán món và giá suất với quán.";
+  const message = reply.message === oldCatalogMessage ? "" : reply.message;
+  const headline = message || (reply.trip_state === "de_xuat" ? "Đã xếp phương án đề xuất." : outcomes[reply.status]);
   return [headline, reply.assumption_notice, ...(reply.next_steps ?? [])].filter(Boolean).join(" ") || content;
 }
 
@@ -202,7 +204,7 @@ function renderTurnStatus(record, saved) {
     status("Lượt vừa rồi chạy bằng danh mục mẫu." + activeNote, true);
   } else if (reply?.status && !["lich_hop_le", "lich_tham_khao", "da_hoan_tat"].includes(reply.status)) {
     status(describe(last.content) + activeNote, true);
-  } else if (reply?.trip_state === "dang_dung" && reply.message?.startsWith("Đã cập nhật")) {
+  } else if (reply?.trip_state === "dang_dung" && (reply.selected_option != null || reply.message?.startsWith("Đã cập nhật"))) {
     status(reply.message);
   } else {
     status([saved ? "Đã lưu vào Lịch của tôi." : "", reply?.assumption_notice].filter(Boolean).join(" "));
@@ -298,7 +300,8 @@ function renderActive() {
   }
   ui.sbTitle.textContent = plan ? "Lịch đã lưu" : "Lịch ăn uống";
   if (plan?.status === "lich_hop_le") ui.sbSummary.textContent = "Lịch từ danh mục mẫu";
-  else if (plan) ui.sbSummary.textContent = plan.message || "Lịch tham khảo từ danh mục quán thật";
+  else if (plan?.status === "lich_tham_khao") ui.sbSummary.textContent = "Giờ mở cửa và giá chỉ mang tính tham khảo.";
+  else if (plan) ui.sbSummary.textContent = plan.message || "";
   else {
     const last = chat?.messages.at(-1);
     ui.sbSummary.textContent = last?.role === "assistant" ? describe(last.content) : "";

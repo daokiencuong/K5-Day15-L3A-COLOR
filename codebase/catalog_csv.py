@@ -315,7 +315,7 @@ def plan_listings(query, rows, request, progress=None):
         (_, walk, upper, _), itinerary, final_walk, arrival = choice
         lower = sum(item["price_range_vnd"][0] for item in itinerary)
         end_leg = {"destination": destination[0], "walk_estimate_min": final_walk, "arrival_time_estimate": clock(arrival)} if destination else None
-        return result("lich_tham_khao", "Giờ mở quán và khoảng giá lấy từ CSV. Hãy xác nhận giờ bán món và giá suất với quán.",
+        return result("lich_tham_khao", "Mình đã tìm được lịch ăn phù hợp.",
                       itinerary=itinerary, total_price_range_vnd=[lower, upper], total_walk_estimate_min=walk,
                       start_point=origin[0], start_coordinates=list(origin[1]), end_leg=end_leg, search_area=search_area,
                       weather_status="unknown", traffic_status="unknown",

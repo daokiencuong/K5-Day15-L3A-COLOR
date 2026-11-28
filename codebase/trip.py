@@ -238,7 +238,7 @@ class TripSession:
                 "skipped_meals": sorted(trip.skipped), "budget_remaining_vnd": trip.query["budget_vnd"], "trip_date": trip.query["date"],
                 "budget_basis": "ước tính theo cận trên của các bữa đã ăn" if trip.budget_is_estimate else "ngân sách khách nhập"}
 
-    def confirm(self, trip):
+    def confirm(self, trip, *, option_number=None):
         appointment = trip.plan.get("appointment")
         pinned = {meal["meal_slot"]: meal for meal in trip.plan["itinerary"]}
         verified = self.run(replace(trip, locked=trip.locked | pinned))
@@ -252,6 +252,10 @@ class TripSession:
         self.cancelled = None
         self.replan_request = None
         output = self.show()
+        if option_number is not None:
+            output["selected_option"] = option_number
+            if output["status"] == "lich_tham_khao":
+                output["message"] = f"Đã áp dụng phương án {option_number}. Đây là lịch bạn đang dùng."
         if appointment:
             stop = pinned[appointment["meal_slot"]]
             output["message"] = f"Đã cập nhật {MEAL_LABELS[stop['meal_slot']]} lúc {stop['start_time']} ở {stop['venue']}."
@@ -262,7 +266,7 @@ class TripSession:
             return self.request_cancel()
         if not 1 <= index <= len(self.pending):
             return reply("can_lam_ro", "Phương án này không còn để chọn. Hãy yêu cầu đề xuất mới.")
-        return self.confirm(self.pending[index - 1])
+        return self.confirm(self.pending[index - 1], option_number=index)
 
     def accept_suggestion(self):
         if self.cancel_pending:

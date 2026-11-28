@@ -145,6 +145,20 @@ class WebChatChecks(unittest.TestCase):
         self.assertEqual((saved["revision"], saved["active"]["itinerary"], saved["options"]), (3, proposed, []))
         self.assertEqual([row["role"] for row in saved["messages"]], ["user", "assistant"] * 3)
 
+    def test_choosing_second_option_confirms_which_itinerary_is_active(self):
+        status, result = self.create()
+        self.assertEqual(status, 201, result)
+        original = result["chat"]
+        option = next(item["plan"] for item in original["options"] if item["number"] == 2)
+        self.assertNotIn("CSV", original["active"]["message"])
+        status, result = self.turn(1, "Chọn lịch 2")
+        self.assertEqual(status, 200, result)
+        saved = result["chat"]
+        response = json.loads(saved["messages"][-1]["content"])
+        self.assertEqual(response["selected_option"], 2)
+        self.assertEqual(response["message"], "Đã áp dụng phương án 2. Đây là lịch bạn đang dùng.")
+        self.assertEqual(saved["active"]["itinerary"], option["itinerary"])
+
     def test_other_account_cannot_read_or_change_chat(self):
         self.assertEqual(self.create()[0], 201)
         self.assertEqual(self.call(token="token-b")[1]["chats"], [])
