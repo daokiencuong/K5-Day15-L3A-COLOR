@@ -206,6 +206,66 @@ class WebChatChecks(unittest.TestCase):
         self.assertIsNone(reopened["active"])
         self.assertIn("da_huy_lich", reopened["messages"][-1]["content"])
 
+    def test_appointment_at_current_venue_is_previewed_and_applied(self):
+        original = self.create()[1]["chat"]["active"]
+        with patch("agent.call_model", side_effect=AssertionError("A specified stop and hour need no extraction call")):
+            _, result = self.turn(1, "Tối 5h tôi ăn ở chỗ này được không?")
+        record = result["chat"]
+        self.assertEqual(record["active"], original)
+        self.assertIn("lúc 17:00", json.loads(record["messages"][-1]["content"])["message"])
+        _, result = self.turn(2, "Đổi bữa tối sang 5h15")
+        record = result["chat"]
+        self.assertTrue(record["options"], record["messages"][-1])
+        proposed = record["options"][0]["plan"]["itinerary"]
+        self.assertEqual((proposed[-1]["venue"], proposed[-1]["start_time"]), (original["itinerary"][-1]["venue"], "17:15"))
+        self.assertEqual(proposed[:-1], original["itinerary"][:-1])
+        self.assertEqual(self.call(path=self.path)[1]["chat"], record)
+        self.assertEqual(self.turn(3, "Chọn lịch 1")[1]["chat"]["active"]["itinerary"], proposed)
+
+    def test_appointment_after_closing_proposes_a_checked_hour_at_same_venue(self):
+        for row in self.catalog:
+            row["closing_time"] = "18:00"
+        original = self.create()[1]["chat"]["active"]
+        venue = original["itinerary"][-1]["venue"]
+        _, result = self.turn(1, f"Bữa tối lúc 17:45 ăn ở {venue} được không?")
+        record = result["chat"]
+        self.assertEqual(record["active"], original)
+        self.assertIn("Không xếp được bữa tối lúc 17:45", json.loads(record["messages"][-1]["content"])["message"])
+        fallback = record["options"][0]["plan"]["itinerary"][-1]
+        self.assertEqual(fallback["venue"], venue)
+        self.assertLessEqual(fallback["end_time"], "18:00")
+
+    def test_appointment_checks_current_position_and_budget(self):
+        original = self.create()[1]["chat"]["active"]
+        progress = "Đã ăn sáng, đã ăn trưa, đang ở Nhà hát Lớn lúc 16:59."
+        _, result = self.turn(1, progress + " Tối 5h ăn ở chỗ này được không?")
+        record = result["chat"]
+        self.assertEqual(record["active"], original)
+        proposal = record["options"][0]["plan"]
+        self.assertGreater(proposal["itinerary"][-1]["start_time"], "17:00")
+        self.assertEqual(proposal["itinerary"][-1]["venue"], original["itinerary"][-1]["venue"])
+        self.assertEqual(len(proposal["completed_meals"]), 2)
+        _, result = self.turn(2, progress + " Còn 50.000 đồng. Tối 6h ăn ở chỗ này được không?")
+        record = result["chat"]
+        self.assertEqual(record["active"], original)
+        self.assertEqual(json.loads(record["messages"][-1]["content"])["status"], "khong_tim_duoc_lich_tham_khao")
+        self.assertEqual(record["options"], [])
+
+    def test_appointment_clarifies_ambiguous_or_invalid_hours_and_unknown_venue(self):
+        original = self.create()[1]["chat"]["active"]
+        for revision, request in enumerate((
+            "Bữa tối lúc 25:10",
+            "Tối 5h hay 6h tối",
+            "Tối 5h ăn ở Quán Khác được không?",
+        ), start=1):
+            with self.subTest(request=request):
+                _, result = self.turn(revision, request)
+                record = result["chat"]
+                self.assertEqual(record["active"], original)
+                self.assertEqual(json.loads(record["messages"][-1]["content"])["status"], "can_lam_ro")
+        _, result = self.turn(4, "Tối 5h xem bóng đá ở đâu?")
+        self.assertEqual(json.loads(result["chat"]["messages"][-1]["content"])["status"], "tu_choi")
+
     def test_web_defaults_are_visible_and_can_be_changed(self):
         with patch("webapp.has_catalog", return_value=True):
             status, result = self.create("Tạo cho tôi một lịch trình foodtour")

@@ -112,16 +112,21 @@ function command(label, text, className) {
   return button;
 }
 
-function replanButton(label, keep = "") {
+function draftButton(label, text, hint) {
   const button = element("button", label);
   button.type = "button";
   button.dataset.send = "";
   button.addEventListener("click", () => {
-    ui.promptInput.value = "Xếp lại phần còn lại" + keep + ". Đang ở ";
+    ui.promptInput.value = text;
     ui.promptInput.focus();
-    status("Nhập vị trí và giờ hiện tại. Nếu đã ăn hoặc bỏ một bữa, hãy ghi rõ bữa đó.");
+    status(hint);
   });
   return button;
+}
+
+function replanButton(label, keep = "") {
+  return draftButton(label, "Xếp lại phần còn lại" + keep + ". Đang ở ",
+    "Nhập vị trí và giờ hiện tại. Nếu đã ăn hoặc bỏ một bữa, hãy ghi rõ bữa đó.");
 }
 
 function renderStop(meal, number, editable) {
@@ -151,6 +156,8 @@ function renderStop(meal, number, editable) {
   }
   if (editable) actions.append(
     command("Đổi bữa " + mealNames[meal.meal_slot], "Đổi bữa " + mealNames[meal.meal_slot]),
+    draftButton("Đổi giờ", "Đổi bữa " + mealNames[meal.meal_slot] + " sang ",
+      "Nhập giờ muốn ghé quán, ví dụ 17:00."),
     replanButton("Xếp lại, giữ quán này", ", giữ bữa " + mealNames[meal.meal_slot]),
   );
   if (actions.children.length) body.append(actions);
@@ -181,6 +188,8 @@ function renderTurnStatus(record, saved) {
     status("Bạn có muốn hủy lịch đang dùng? Lịch sử chat vẫn được lưu.");
   } else if (reply?.status === "da_huy_lich") {
     status(describe(last.content));
+  } else if (reply?.appointment && record.options.length) {
+    status(reply.message);
   } else if (reply?.trip_state === "de_xuat" && record.options.length) {
     const proposedArea = reply.search_area?.venue_area;
     const area = proposedArea ? " cho khu vực " + proposedArea : "";
