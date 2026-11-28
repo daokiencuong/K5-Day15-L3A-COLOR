@@ -1,0 +1,315 @@
+"""Regression checks for Google sessions using the shared chat store and trip workflow."""
+
+import copy
+import json
+import sys
+import threading
+import unittest
+from http.client import HTTPConnection
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+from unittest.mock import patch
+from urllib.parse import parse_qs, urlsplit
+from uuid import uuid4
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT / "codebase"), str(ROOT / "eval")]
+
+from agent import answer
+from catalog_csv import plan_listings
+from chat_store import ChatStore, ChatStoreError
+from check_trip import rows
+from geo import HANOI_WARDS
+from webapp import make_handler
+
+
+REQUEST = "Quán thật: Ngày 28/11/2026, xếp ba bữa ở Hà Nội, đi bộ và ngân sách 350.000 đồng."
+PUBLIC_KEY = "sb_publishable_test"
+PROJECT_URL = "https://project.supabase.co"
+
+
+class WebChatChecks(unittest.TestCase):
+    def setUp(self):
+        owner_a, owner_b = str(uuid4()), str(uuid4())
+        self.accounts = {"token-a": owner_a, "renewed-a": owner_a, "token-b": owner_b}
+        self.chats = {}
+        self.messages = {}
+        self.chat_id = str(uuid4())
+        self.path = "/" + self.chat_id
+        self.patch(patch.dict("os.environ", {"MODEL_PROVIDER": "fake", "FOODTOUR_CSV": ""}))
+        self.patch(patch("catalog_csv.relevance", side_effect=lambda documents, _: {
+            document: float(index) for index, document in enumerate(documents)
+        }))
+
+        def supabase_request(store, path, data=None, **options):
+            self.assertEqual((store.url, store.key), (PROJECT_URL, PUBLIC_KEY))
+            return self.request_supabase(store.access_token, path, data, options)
+
+        self.patch(patch.object(ChatStore, "request", new=supabase_request))
+        self.catalog = rows()
+
+        def planner(query, request, progress):
+            return plan_listings(query, self.catalog, request, progress)
+
+        project = ChatStore(PROJECT_URL, PUBLIC_KEY)
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(project, answer, planner))
+        self.addCleanup(self.server.server_close)
+        thread = threading.Thread(target=self.server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True)
+        thread.start()
+        self.addCleanup(thread.join)
+        self.addCleanup(self.server.shutdown)
+
+    def patch(self, context):
+        context.start()
+        self.addCleanup(context.stop)
+
+    def request_supabase(self, token, path, data, options):
+        owner = self.accounts.get(token)
+        if not owner:
+            raise ChatStoreError("Phiên đăng nhập hết hạn.", 401)
+        target = urlsplit(path)
+        query = {key: values[0] for key, values in parse_qs(target.query).items()}
+        if target.path == "/auth/v1/user":
+            return {"id": owner}
+        if target.path == "/rest/v1/foodtour_chats":
+            if data is not None:
+                self.assertTrue(options["representation"])
+                self.assertEqual(set(data), {"id", "title"})
+                if data["id"] in self.chats:
+                    raise ChatStoreError("Mã chat đã tồn tại.", 409)
+                row = {**data, "user_id": owner, "revision": 0, "trip_state": {}, "updated_at": "2026-11-28T00:00:00Z"}
+                self.chats[row["id"]] = row
+                self.messages[row["id"]] = []
+                return [copy.deepcopy(row)]
+            visible = [row for row in self.chats.values() if row["user_id"] == owner]
+            if "id" in query:
+                visible = [row for row in visible if "eq." + row["id"] == query["id"]]
+            else:
+                offset = int(query["offset"])
+                visible = visible[offset:offset + int(query["limit"])]
+            return [{key: copy.deepcopy(row[key]) for key in query["select"].split(",")} for row in visible]
+        if target.path == "/rest/v1/foodtour_messages":
+            chat_id = query["chat_id"].removeprefix("eq.")
+            if self.chats.get(chat_id, {}).get("user_id") != owner:
+                return []
+            return copy.deepcopy(list(reversed(self.messages[chat_id][-20:])))
+        self.assertEqual(target.path, "/rest/v1/rpc/foodtour_save_turn")
+        row = self.chats[data["p_chat_id"]]
+        if row["user_id"] != owner or row["revision"] != data["p_revision"]:
+            raise ChatStoreError("Chat đã thay đổi.", 409)
+        self.messages[row["id"]].extend([
+            {"role": "user", "content": data["p_user"]},
+            {"role": "assistant", "content": data["p_assistant"]},
+        ])
+        row["revision"] += 1
+        row["trip_state"] = copy.deepcopy(data["p_state"])
+        return row["revision"]
+
+    def call(self, method="GET", path="", body=None, token="token-a", base="/api/chats"):
+        connection = HTTPConnection("127.0.0.1", self.server.server_port, timeout=5)
+        headers = {"Authorization": "Bearer " + token} if token else {}
+        if body is not None:
+            headers["Content-Type"] = "application/json"
+        try:
+            connection.request(method, base + path, json.dumps(body) if body is not None else None, headers)
+            response = connection.getresponse()
+            return response.status, json.loads(response.read())
+        finally:
+            connection.close()
+
+    def create(self, request=REQUEST):
+        return self.call("POST", body={"id": self.chat_id, "request": request, "user_id": self.accounts["token-b"]})
+
+    def turn(self, revision, request, token="token-a"):
+        return self.call("POST", self.path + "/turns", {"revision": revision, "request": request}, token)
+
+    def test_reopen_real_trip_and_confirm_revision(self):
+        status, result = self.create()
+        self.assertEqual(status, 201, result)
+        original = result["chat"]
+        self.assertEqual(original["active"]["status"], "lich_tham_khao")
+        self.assertTrue(all(len(meal["coordinates"]) == 2 for meal in original["active"]["itinerary"]))
+        self.assertEqual(self.call(path=self.path, token="renewed-a")[1]["chat"], original)
+        status, result = self.turn(1, "Đổi bữa trưa", "renewed-a")
+        self.assertEqual(status, 200, result)
+        preview = result["chat"]
+        self.assertEqual(preview["active"], original["active"])
+        proposed = preview["options"][0]["plan"]["itinerary"]
+        self.assertNotEqual(proposed, original["active"]["itinerary"])
+        self.assertEqual(self.call(path=self.path)[1]["chat"], preview)
+        self.assertEqual(self.turn(1, "Chọn lịch 1")[0], 409)
+        status, result = self.turn(2, "Chọn lịch 1")
+        self.assertEqual(status, 200, result)
+        saved = self.call(path=self.path)[1]["chat"]
+        self.assertEqual((saved["revision"], saved["active"]["itinerary"], saved["options"]), (3, proposed, []))
+        self.assertEqual([row["role"] for row in saved["messages"]], ["user", "assistant"] * 3)
+
+    def test_other_account_cannot_read_or_change_chat(self):
+        self.assertEqual(self.create()[0], 201)
+        self.assertEqual(self.call(token="token-b")[1]["chats"], [])
+        self.assertEqual(self.call(path=self.path, token="token-b")[0], 404)
+        self.assertEqual(self.turn(1, "Đổi bữa trưa", "token-b")[0], 404)
+        self.assertEqual(self.call(token="expired")[0], 401)
+        self.assertEqual(self.call(token=None)[0], 401)
+
+    def test_venue_area_filters_all_options_and_survives_reopening(self):
+        for venue in self.catalog[:4]:
+            venue["address"] += ", Cầu Giấy, Hà Nội"
+        for venue in self.catalog[4:]:
+            venue["address"] = "2 P. Cầu Giấy, Láng, Hà Nội"
+
+        request = "Quán thật: Lên lịch ăn ba bữa khu vực Cầu Giấy, ngày 28/11/2026, ngân sách 350.000 đồng."
+        status, result = self.create(request)
+        self.assertEqual(status, 201, result)
+        original = result["chat"]
+        self.assertEqual(original["active"]["search_area"]["venue_area"], "Cầu Giấy")
+        self.assertTrue(original["options"])
+        self.assertEqual(self.call(path=self.path)[1]["chat"], original)
+
+        status, result = self.turn(1, "Đổi bữa trưa")
+        self.assertEqual(status, 200, result)
+        self.assertTrue(result["chat"]["options"])
+        plans = [original["active"], *(option["plan"] for option in original["options"] + result["chat"]["options"])]
+        for plan in plans:
+            with self.subTest(plan=plan["objective"]):
+                self.assertEqual(len(plan["itinerary"]), 3)
+                self.assertTrue(all(leg["address"].endswith(", Cầu Giấy, Hà Nội") for leg in plan["itinerary"]))
+
+    def test_full_request_in_existing_chat_uses_csv_and_confirms_replacement(self):
+        for venue in self.catalog[:4]:
+            venue["address"] += ", Hà Đông, Hà Nội"
+        for venue in self.catalog[4:]:
+            venue["ward"] = "Giảng Võ"
+        with patch("webapp.has_catalog", return_value=True):
+            status, result = self.create(
+                "Lập lịch ăn khu vực Hà Đông ngày 28/11/2026, ngân sách 400k, đi bộ."
+            )
+        self.assertEqual(status, 201, result)
+        original = result["chat"]["active"]
+        self.assertEqual(original["search_area"]["venue_area"], "Hà Đông")
+
+        with patch("agent.call_model", return_value={"text": json.dumps({
+            "date": "2026-11-28", "venue_area": "Phú Diễn", "budget_vnd": 200_000,
+        })}):
+            status, result = self.turn(1, "Lập lịch ăn ở Phú Diễn ngày 28/11/2026, ngân sách 200k, đi bộ.")
+        self.assertEqual(status, 200, result)
+        unavailable = result["chat"]
+        reply = json.loads(unavailable["messages"][-1]["content"])
+        self.assertEqual(reply["status"], "thieu_du_lieu")
+        self.assertEqual(reply["search_area"]["venue_area"], "Phường Phú Diễn")
+        self.assertEqual(unavailable["active"], original)
+        self.assertEqual(unavailable["options"], [])
+
+        with patch("agent.call_model", return_value={"text": json.dumps({
+            "date": "2026-11-28", "venue_area": "Giảng Võ", "budget_vnd": 300_000,
+        })}):
+            status, result = self.turn(2, "Lập lịch ăn ở Giảng Võ ngày 28/11/2026, ngân sách 300k, đi bộ.")
+        self.assertEqual(status, 200, result)
+        proposal = result["chat"]
+        self.assertEqual(proposal["active"], original)
+        self.assertEqual(proposal["options"][0]["plan"]["search_area"]["venue_area"], "Phường Giảng Võ")
+        self.assertEqual(self.call(path=self.path)[1]["chat"], proposal)
+
+        status, result = self.turn(3, "Chọn lịch 1")
+        self.assertEqual(status, 200, result)
+        confirmed = self.call(path=self.path)[1]["chat"]
+        self.assertEqual(confirmed["active"]["search_area"]["venue_area"], "Phường Giảng Võ")
+        self.assertEqual(confirmed["active"]["itinerary"], proposal["options"][0]["plan"]["itinerary"])
+        self.assertEqual(confirmed["active"]["budget_remaining_vnd"], 300_000)
+
+    def test_unknown_venue_area_reports_missing_data(self):
+        status, result = self.create("Quán thật: Lên lịch ăn ba bữa khu vực Cầu Giấy, ngày 28/11/2026, ngân sách 350.000 đồng.")
+        self.assertEqual(status, 201, result)
+        self.assertIsNone(result["chat"]["active"])
+        response = json.loads(result["chat"]["messages"][-1]["content"])
+        self.assertEqual(response["status"], "thieu_du_lieu")
+        self.assertEqual(response["itinerary"], [])
+
+    def test_can_create_itinerary_in_each_hanoi_ward(self):
+        self.assertEqual(len(set(HANOI_WARDS)), 51)
+        sample = rows()
+        for ward in HANOI_WARDS:
+            with self.subTest(ward=ward):
+                self.chat_id = str(uuid4())
+                candidates = [
+                    {**venue, "ward": ward, "latitude": "21.1", "longitude": "105.50"}
+                    for venue in sample[:3]
+                ]
+                self.catalog = candidates + sample[3:]
+                request = (
+                    f"Quán thật: Lên lịch ăn ba bữa ở phường {ward}, "
+                    "ngày 28/11/2026, ngân sách 350.000 đồng."
+                )
+                status, response = self.create(request)
+                self.assertEqual(status, 201, response)
+                plan = response["chat"]["active"]
+                self.assertIsNotNone(plan, response["chat"]["messages"][-1]["content"])
+                self.assertEqual(plan["search_area"], {"kind": "ward", "venue_area": f"Phường {ward}"})
+                self.assertEqual({meal["venue"] for meal in plan["itinerary"]}, {row["name"] for row in candidates})
+                self.assertTrue(plan["start_point"].endswith(ward))
+
+    def test_ward_requires_verified_data_for_ambiguous_legacy_addresses(self):
+        for venue in self.catalog:
+            venue["address"] += ", Cầu Giấy, Hà Nội"
+        status, response = self.create(
+            "Quán thật: Lên lịch ăn ba bữa ở phường Cầu Giấy, ngày 28/11/2026, ngân sách 350.000 đồng."
+        )
+        self.assertEqual(status, 201, response)
+        self.assertIsNone(response["chat"]["active"])
+        result = json.loads(response["chat"]["messages"][-1]["content"])
+        self.assertEqual(result["search_area"]["venue_area"], "Phường Cầu Giấy")
+        self.assertEqual(result["status"], "thieu_du_lieu")
+        self.assertEqual(result["itinerary"], [])
+
+    def test_model_default_radius_does_not_override_ward_request(self):
+        for venue in self.catalog:
+            venue["address"] += ", Cửa Nam, Hà Nội"
+        model_result = {"date": "2026-11-28", "budget_vnd": 350_000, "venue_area": "Cửa Nam", "radius_m": 0}
+        self.patch(patch("agent.call_model", return_value={"text": json.dumps(model_result)}))
+        request = "Quán thật: Lên lịch ăn ba bữa ở phường Cửa Nam, ngày 28/11/2026, ngân sách 350.000 đồng."
+        status, response = self.create(request)
+        self.assertEqual(status, 201, response)
+        self.assertEqual(response["chat"]["active"]["search_area"]["venue_area"], "Phường Cửa Nam")
+
+        self.chat_id = str(uuid4())
+        status, response = self.create(request + " Bán kính 0 m.")
+        self.assertEqual(status, 201, response)
+        result = json.loads(response["chat"]["messages"][-1]["content"])
+        self.assertEqual(result["status"], "can_lam_ro")
+
+    def test_creation_retry_and_sample_plan_persistence(self):
+        sample = "Lập lịch ăn ngày 28/11/2026, ngân sách 200k, đi bộ và ăn phở bò."
+        status, result = self.create(sample)
+        self.assertEqual(status, 201, result)
+        original = result["chat"]
+        self.assertEqual(original["active"]["status"], "lich_hop_le")
+        self.assertEqual(self.create(sample), (200, result))
+        for revision in range(1, 12):
+            self.assertEqual(self.turn(revision, "Kể cho tôi chuyện cổ tích")[0], 200)
+        reopened = self.call(path=self.path)[1]["chat"]
+        self.assertEqual(reopened["active"], original["active"])
+        self.assertNotEqual(reopened["messages"], original["messages"])
+
+    def test_config_contains_only_public_connection_settings(self):
+        self.assertEqual(self.call(base="/api/config"), (200, {
+            "url": PROJECT_URL, "publishableKey": PUBLIC_KEY, "hasCatalog": False,
+        }))
+
+    def test_web_serves_team_tour_with_shared_chat_controls(self):
+        connection = HTTPConnection("127.0.0.1", self.server.server_port, timeout=5)
+        try:
+            connection.request("GET", "/")
+            response = connection.getresponse()
+            self.assertEqual(response.status, 200)
+            html = response.read().decode()
+            self.assertIn("Hà Nội Ăn Gì? · COLOR", html)
+            self.assertIn('id="savedChats"', html)
+            self.assertIn('src="tour.js"', html)
+            self.assertNotIn("function buildItin", html)
+            self.assertIn("'sha256-", response.getheader("Content-Security-Policy"))
+        finally:
+            connection.close()
+
+
+if __name__ == "__main__":
+    unittest.main()

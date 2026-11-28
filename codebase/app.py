@@ -27,7 +27,10 @@ def _where(e):
     base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     return os.path.relpath(p, base).replace(os.sep, "/") if p.startswith(base) else path
 
-def main() -> int:
+def main(args=None) -> int:
+    if args not in (None, [], ["--cli"], ["--web"]):
+        print("Cách chạy: python codebase/app.py [--cli | --web]")
+        return 2
     try:
         import tracing
         from agent import TripSession, answer, lap_lich_quan_tham_khao
@@ -36,6 +39,10 @@ def main() -> int:
         print("Không nạp được codebase/ — lỗi ở %s: %s: %s" % (_where(e), type(e).__name__, e))
         print("Sửa lỗi rồi chạy lại. Cách nối model: docs/connect-model.md")
         return 1
+    if args == ["--web"] or (args == [] and os.getenv("FOODTOUR_WEB") == "1"):
+        from webapp import serve
+        return serve(answer, lap_lich_quan_tham_khao)
+
     trip = TripSession(lap_lich_quan_tham_khao)
     chat = None
     try:
@@ -140,4 +147,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

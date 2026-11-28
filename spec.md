@@ -73,8 +73,10 @@ Chọn **workflow**. AI chuyển câu tiếng Việt thành JSON theo schema, g�
 | kiem_lich_trinh | Ràng buộc, lịch và dữ liệu đã đọc | Danh sách vi phạm | Chỉ đọc |
 
 - G10 — Thu hẹp phạm vi hoặc báo thiếu dữ liệu nếu chưa đủ căn cứ để kiểm một ràng buộc.
-- Hiển thị giá, thời gian và dữ liệu của từng điểm để khách kiểm lại. Cho phép khách sửa yêu cầu và chạy lại.
+- Hiển thị giá, thời gian và dữ liệu của từng điểm để khách kiểm lại.
 - Khách quyết định chọn lịch, tự xác nhận đặt bàn và tự thanh toán.
+
+**Bản web lưu lịch.** Khách đăng nhập Google qua Supabase Auth. Backend gọi cùng agent và bộ lưu chat với terminal. Supabase lưu tin nhắn và trạng thái chuyến đi theo tài khoản hiện tại. Mục **Lịch của tôi** mở lại lịch đang dùng và các phương án chờ chọn. Với lịch quán thật, agent kiểm lại phương án khi khách bấm chọn trước khi cập nhật lịch. [Cách cấu hình và demo](docs/supabase-web.md)
 
 ## §5. Quy tắc xếp lịch
 
@@ -151,6 +153,9 @@ Ca `FT15` minh họa chờ hết mưa mới khởi hành. Ca `FT22` minh họa �
 | 27/11/2026, sau CP2 | Nối Claude, thêm đường chạy CSV cục bộ và mẫu bằng chứng CP3 | Giữ benchmark và ngưỡng CP2. Danh mục mới có 228 quán và thiếu dữ liệu theo món. |
 | 27/11/2026, sau CP2 | Thêm embedding cục bộ cho nhánh quán thật | Xếp quán theo mô tả của khách, vẫn dùng trường có cấu trúc để kiểm ràng buộc. |
 | 28/11/2026, sau CP2 | Xếp lại giữa chuyến, hai phương án và gợi ý nới một điều kiện | Giữ bữa đã ăn và những điểm cần giữ, hỏi khi thiếu dữ liệu, kiểm lại trước khi cập nhật. Bộ 30 ca và chuẩn CP2 giữ nguyên. |
+| 28/11/2026, sau CP2 | Nối bản web đăng nhập Google vào backend và kho lưu chat của nhóm | Khách cần mở lại cùng lịch và bản đề xuất sau khi đóng tab. |
+| 28/11/2026, sau CP2 | Nối giao diện Hà Nội Ăn Gì? từ nhánh TruongVu vào agent và kho chat chung | Giao diện hiển thị lịch đã kiểm, tọa độ quán khi có và phương án sửa chờ chọn. |
+| 28/11/2026, sau CP2 | Hỗ trợ Claude Sonnet 5.5 trong adapter Anthropic | Chia trường trích xuất thành các nhóm nhỏ để Claude biên dịch được schema JSON. Adapter trả các trường về cấu trúc phẳng mà planner đang dùng. |
 
 **Sau CP4 (đến 23:59 Thứ Bảy 28/11)** (sửa theo góp ý — không sửa chuẩn "đạt", câu thử, số bằng chứng, kết quả các lượt đã chạy)
 

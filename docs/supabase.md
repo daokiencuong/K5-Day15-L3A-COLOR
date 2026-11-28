@@ -5,7 +5,7 @@
 1. Trong Supabase Dashboard, mở SQL Editor của project COLOR và chạy [migration lưu chat](../supabase/migrations/202611280001_foodtour_chat_history.sql). Migration cũng dùng được nếu hai bảng đã được tạo bằng bản SQL ban đầu.
 2. Trong **Authentication → Users**, kiểm tra có tài khoản email/mật khẩu cho người thử. Lúc chạy terminal, nhập mật khẩu của tài khoản Auth. Mật khẩu database dùng riêng cho công cụ quản lý PostgreSQL.
 3. Điền `SUPABASE_URL` và `SUPABASE_PUBLISHABLE_KEY` trong `.env` của repo. Terminal cũng đọc `NEXT_PUBLIC_SUPABASE_URL` và `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` nếu bạn đang dùng tên biến của Next.js. Terminal không dùng `SUPABASE_DB_URL` để đọc và ghi lịch sử.
-4. Chạy `python run.py` từ thư mục COLOR. Không cần cài driver PostgreSQL để chạy terminal. Nếu hai biến API đều trống, terminal chạy cục bộ.
+4. Chạy `python codebase/app.py --cli` từ thư mục COLOR. Terminal gọi Data API qua HTTPS. Nếu hai biến API đều trống, terminal chạy cục bộ. Bản web cũng dùng kho chat này. [Thiết lập bản web](supabase-web.md)
 
 ## Dùng trong terminal
 

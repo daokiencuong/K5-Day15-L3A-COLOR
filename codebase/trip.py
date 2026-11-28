@@ -4,12 +4,12 @@ import re
 from dataclasses import asdict, dataclass, field, replace
 
 from foodtour import MEALS, clock, minutes, normalized
-from geo import literal_area
+from geo import hanoi_ward_name, is_ward_scope, literal_area
 
 
 MEAL_NAMES = {"sang": "breakfast", "trua": "lunch", "toi": "dinner", "nhe": "snack", "phu": "snack"}
 DAY_SLOTS = ("breakfast", "lunch", "dinner")
-UPDATE_FIELDS = {"start_point", "start_time", "end_point", "end_time", "area_center", "radius_m",
+UPDATE_FIELDS = {"start_point", "start_time", "end_point", "end_time", "area_center", "radius_m", "venue_area",
                  "min_rating", "min_review_count", "max_item_price_vnd", "max_travel_leg_min",
                  "semantic_preference", "avoid_rain", "avoid_congestion", "vegetarian_only", "travel_mode",
                  "required_items", "unmapped_required_items"}
@@ -34,9 +34,9 @@ def meal_mentions(text, pattern):
     return {MEAL_NAMES[match] for match in re.findall(pattern + r"\s+(?:quan\s+)?(?:bua\s+)?(sang|trua|toi|nhe|phu)\b", text)}
 
 
-def literal_update(request):
+def literal_update(request, venue_area=None):
     text = normalized(request)
-    patches, _ = literal_area(request)
+    patches, _ = literal_area(request, venue_area=venue_area)
     location = re.search(r"\b(?:dang o|dang tai|vi tri hien tai la|o cho)\s+(.+?)"
                          r"(?=\s*(?:[,;](?!\s*\d)|[.!?](?!\d)|\s+(?:luc|bay gio|hien tai|con|giu)\b|$))", text)
     start = re.search(r"\b(?:bay gio(?: la)?|hien tai(?: la)?|doi tu|doi den|di lai luc)\s+(\d{1,2}:\d{2})\b", text)
@@ -75,6 +75,7 @@ class TripSession:
         self.active = None
         self.pending = []
         self.suggestion = None
+        self.sample_plan = None
 
     def snapshot(self):
         def serialize(trip):
@@ -84,9 +85,12 @@ class TripSession:
                 data[key] = sorted(data[key])
             return data
 
-        return {"version": 1, "active": serialize(self.active) if self.active else None,
-                "pending": [serialize(trip) for trip in self.pending],
-                "suggestion": [serialize(self.suggestion[0]), dict(self.suggestion[1])] if self.suggestion else None}
+        state = {"version": 1, "active": serialize(self.active) if self.active else None,
+                 "pending": [serialize(trip) for trip in self.pending],
+                 "suggestion": [serialize(self.suggestion[0]), dict(self.suggestion[1])] if self.suggestion else None}
+        if self.sample_plan is not None:
+            state["sample_plan"] = self.sample_plan
+        return state
 
     def restore(self, data):
         def deserialize(trip):
@@ -99,13 +103,21 @@ class TripSession:
         pending = [deserialize(trip) for trip in data.get("pending", [])]
         suggestion = data.get("suggestion")
         suggestion = (deserialize(suggestion[0]), suggestion[1]) if suggestion else None
+        sample_plan = data.get("sample_plan")
+        if sample_plan is not None and (
+                not isinstance(sample_plan, dict) or sample_plan.get("status") != "lich_hop_le"
+                or not isinstance(sample_plan.get("itinerary"), list)):
+            raise ValueError("Lịch mẫu đã lưu không đúng định dạng.")
         self.active, self.pending, self.suggestion = active, pending, suggestion
+        self.sample_plan = sample_plan
 
     def discard_proposals(self):
         self.pending, self.suggestion = [], None
         return self.show()
 
     def show(self):
+        if self.active is None and self.sample_plan is not None:
+            return self.sample_plan
         if self.active is None:
             return reply("can_lam_ro", "Hãy tạo lịch với Quán thật: trước.")
         return self.present(self.active, "dang_dung")
@@ -141,18 +153,21 @@ class TripSession:
             result["applied_change"] = change
         return result
 
-    def new(self, query, request):
+    def new(self, query, request, *, initial=True):
         self.pending, self.suggestion = [], None
         if guard := guarded(request):
             return guard
-        area, mentions_radius = literal_area(request)
+        area, mentions_radius = literal_area(request, venue_area=query.get("venue_area"))
         query = {**query, **area}
         if mentions_radius and "radius_m" not in query:
             return reply("can_lam_ro", "Bạn muốn tìm trong bán kính bao nhiêu mét hoặc kilomet?")
         slots = MEALS if query.get("snack") == "required" else DAY_SLOTS
-        origin = query.get("start_point") or query.get("area_center") or "O"
+        venue_area = query.get("venue_area") or ""
+        ward = hanoi_ward_name(venue_area) if is_ward_scope(venue_area) else None
+        default_start = f"Phường {ward}" if ward else "O"
+        origin = query.get("start_point") or query.get("area_center") or default_start
         trip = Trip(query, request, origin, slots)
-        return self.propose(trip, initial=True)
+        return self.propose(trip, initial=initial)
 
     def revise(self, extracted, request):
         self.pending, self.suggestion = [], None
@@ -190,7 +205,7 @@ class TripSession:
                 return reply("can_lam_ro", "Hãy xác nhận các bữa trước đó đã ăn hay đã bỏ.")
 
         patch = {key: value for key, value in extracted.items() if key in UPDATE_FIELDS}
-        patch.update(literal_update(request))
+        patch.update(literal_update(request, venue_area=patch.get("venue_area")))
         if "ban kinh" in text and "radius_m" not in patch:
             return reply("can_lam_ro", "Bạn muốn đổi sang bán kính bao nhiêu?")
         if event and not change:

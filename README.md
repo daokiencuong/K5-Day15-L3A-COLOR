@@ -76,6 +76,12 @@ Gõ `dir` (Windows) hoặc `ls` (macOS / Linux): thấy `run.py` và `README.md`
 
 Trong README này lệnh viết là `python …`; máy nhóm cần `python3` hay `py` thì gõ thay.
 
+### Bản web lưu lịch foodtour
+
+Bản web **Hà Nội Ăn Gì?** dùng Claude và CSV để xếp lịch, hiển thị các quán trên bản đồ và lưu lịch theo tài khoản Google trong Supabase. Tài liệu có lệnh cho Windows, macOS và Linux, mẫu `.env` và các bước kiểm thử tạo, mở lại và sửa lịch. [Thiết lập và kiểm thử web trên máy cá nhân](docs/supabase-web.md)
+
+`python codebase/app.py --web` mở web ngay khi đã có cấu hình Supabase. `python codebase/app.py --cli` mở terminal.
+
 ## Lệnh
 
 | Lệnh | Làm gì |

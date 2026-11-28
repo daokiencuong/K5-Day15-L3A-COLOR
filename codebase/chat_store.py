@@ -1,4 +1,4 @@
-"""Supabase Auth and chat storage for the terminal, using the user's own session."""
+"""Supabase Auth and chat storage using the user's own session."""
 
 import json
 import os
@@ -25,7 +25,7 @@ class ChatStore:
         if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.path not in {"", "/"} or parsed.query or parsed.fragment:
             raise ChatStoreError("SUPABASE_URL phải là URL HTTPS gốc của project.")
         if not key.startswith("sb_publishable_"):
-            raise ChatStoreError("Terminal cần SUPABASE_PUBLISHABLE_KEY của project.")
+            raise ChatStoreError("Cần SUPABASE_PUBLISHABLE_KEY của project.")
         self.url, self.key = url.rstrip("/"), key
         self.access_token = self.refresh_token = None
         self.opener = build_opener(NoRedirect())
@@ -72,11 +72,12 @@ class ChatStore:
     def sign_in(self, email, password):
         self.authenticate("password", {"email": email, "password": password})
 
-    def list_chats(self):
-        query = urlencode({"select": "id,title,updated_at", "order": "updated_at.desc,id.desc", "limit": 20})
+    def list_chats(self, *, limit=20, offset=0):
+        query = urlencode({"select": "id,title,updated_at", "order": "updated_at.desc,id.desc",
+                           "limit": limit, "offset": offset})
         return self.request("/rest/v1/foodtour_chats?" + query)
 
-    def load_chat(self, chat_id):
+    def load_chat(self, chat_id, *, missing_ok=False):
         try:
             chat_id = str(UUID(chat_id))
         except (AttributeError, TypeError, ValueError):
@@ -84,11 +85,16 @@ class ChatStore:
         query = urlencode({"id": "eq." + chat_id, "select": "id,title,revision,trip_state"})
         rows = self.request("/rest/v1/foodtour_chats?" + query)
         if not rows:
-            raise ChatStoreError("Không tìm thấy chat trong tài khoản này.")
+            if missing_ok:
+                return None
+            raise ChatStoreError("Không tìm thấy chat trong tài khoản này.", 404)
         return rows[0]
 
-    def create_chat(self):
-        return self.request("/rest/v1/foodtour_chats", {"title": "Foodtour Hà Nội"}, representation=True)[0]
+    def create_chat(self, *, chat_id=None, title="Foodtour Hà Nội"):
+        data = {"title": title}
+        if chat_id is not None:
+            data["id"] = chat_id
+        return self.request("/rest/v1/foodtour_chats", data, representation=True)[0]
 
     def messages(self, chat_id):
         query = urlencode({"chat_id": "eq." + chat_id, "select": "role,content", "order": "id.desc", "limit": 20})
