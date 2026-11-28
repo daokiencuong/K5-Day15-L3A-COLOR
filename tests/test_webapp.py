@@ -266,6 +266,99 @@ class WebChatChecks(unittest.TestCase):
         _, result = self.turn(4, "Tối 5h xem bóng đá ở đâu?")
         self.assertEqual(json.loads(result["chat"]["messages"][-1]["content"])["status"], "tu_choi")
 
+    def test_named_bun_bo_at_five_replaces_dinner_only_after_confirmation(self):
+        original = self.create()[1]["chat"]["active"]
+        self.catalog.append({**self.catalog[0], "name": "Bún Bò Huế", "address": "10 Phố Mẫu", "opening_time": "17:00"})
+        utterance = "Lúc 5h chiều thì tao muốn ăn ở quán bún bò Huế này tao đưa có được không?"
+        with patch("agent.call_model", side_effect=AssertionError("Explicit request needs no extraction")):
+            record = self.turn(1, utterance)[1]["chat"]
+        self.assertEqual(record["active"], original)
+        self.assertTrue(record["options"], record["messages"][-1]["content"])
+        plan = record["options"][0]["plan"]
+        stop = plan["itinerary"][-1]
+        self.assertEqual((stop["venue"], stop["address"], stop["start_time"]), ("Bún Bò Huế", "10 Phố Mẫu", "17:00"))
+        self.assertEqual(plan["itinerary"][:-1], original["itinerary"][:-1])
+        self.assertEqual(self.turn(2, "Chọn lịch 1")[1]["chat"]["active"]["itinerary"], plan["itinerary"])
+
+    def test_named_appointment_asks_for_branch_and_can_read_full_google_maps_link(self):
+        self.create()
+        self.catalog.extend({**row, "name": "Bún Bò Huế"} for row in self.catalog[:2])
+        record = self.turn(1, "5h chiều ăn ở Bún Bò Huế được không?")[1]["chat"]
+        message = json.loads(record["messages"][-1]["content"])["message"]
+        self.assertIn("nhiều quán trùng tên", message)
+        link = "https://www.google.com/maps/search/?api=1&query=Bun+Bo+Hue%2CDia+chi+mau+A"
+        record = self.turn(2, f"5h chiều ăn ở quán này {link} được không?")[1]["chat"]
+        self.assertTrue(record["options"], record["messages"][-1]["content"])
+        self.assertEqual(record["options"][0]["plan"]["itinerary"][-1]["address"], self.catalog[0]["address"])
+        record = self.turn(3, "5h chiều ăn ở quán này https://maps.app.goo.gl/example được không?")[1]["chat"]
+        self.assertIn("Link rút gọn", json.loads(record["messages"][-1]["content"])["message"])
+
+    def test_fixed_appointment_allows_named_meal_to_change_but_never_moves_anchor(self):
+        original = self.create()[1]["chat"]["active"]
+        self.catalog.append({**self.catalog[0], "name": "Bún Bò Huế", "address": "10 Phố Mẫu", "opening_time": "17:00"})
+        record = self.turn(1, "17:00 phải có mặt ở Bún Bò Huế, đổi bữa trưa cũng được.")[1]["chat"]
+        self.assertTrue(record["options"], record["messages"][-1]["content"])
+        changed = record["options"][0]["plan"]["itinerary"]
+        self.assertEqual(changed[-1]["start_time"], "17:00")
+        self.assertEqual(changed[-1]["venue"], "Bún Bò Huế")
+        self.assertEqual(changed[0], original["itinerary"][0])
+        self.assertNotEqual(changed[1]["venue"], original["itinerary"][1]["venue"])
+        record = self.turn(2, "20:50 phải có mặt ở Bún Bò Huế, đổi bữa trưa cũng được.")[1]["chat"]
+        self.assertEqual(record["active"], original)
+        self.assertEqual(record["options"], [])
+        self.turn(3, "17:00 phải có mặt ở Bún Bò Huế, đổi bữa trưa cũng được.")
+        confirmed = self.turn(4, "Chọn lịch 1")[1]["chat"]["active"]
+        record = self.turn(5, "Xếp lại phần còn lại. Đang ở Hồ Hoàn Kiếm lúc 07:00.")[1]["chat"]
+        self.assertTrue(record["options"], record["messages"][-1]["content"])
+        dinner = record["options"][0]["plan"]["itinerary"][-1]
+        self.assertEqual((dinner["venue"], dinner["start_time"]),
+                         (confirmed["itinerary"][-1]["venue"], confirmed["itinerary"][-1]["start_time"]))
+
+    def test_delay_asks_for_context_then_rechecks_remaining_meals(self):
+        original = self.create()[1]["chat"]["active"]
+        record = self.turn(1, "Đã ăn sáng, đã ăn trưa. Tao tới trễ 30 phút.")[1]["chat"]
+        self.assertEqual(json.loads(record["messages"][-1]["content"])["status"], "can_lam_ro")
+        record = self.turn(2, "Đang ở Nhà hát Lớn lúc 16:45.")[1]["chat"]
+        self.assertEqual(record["active"], original)
+        self.assertTrue(record["options"], record["messages"][-1]["content"])
+        plan = record["options"][0]["plan"]
+        self.assertEqual(plan["delay"], {"minutes": 30, "restart_time": "17:15"})
+        self.assertEqual(len(plan["completed_meals"]), 2)
+        self.assertGreater(plan["itinerary"][0]["start_time"], "17:15")
+        self.assertEqual(plan["itinerary"][0]["venue"], original["itinerary"][-1]["venue"])
+
+    def test_backup_reports_provider_results_and_selects_shorter_walk(self):
+        original = self.create()[1]["chat"]["active"]
+        with patch("webapp.tra_dieu_kien_chang", return_value={
+            "rain": {"status": "rain_possible", "probability": 80, "source": "Open-Meteo"},
+            "traffic": {"status": "congested", "source": "Mapbox"},
+        }) as source:
+            record = self.turn(1, "Phương án dự phòng nếu mưa hoặc tắc đường")[1]["chat"]
+        source.assert_called_once()
+        self.assertEqual(record["active"], original)
+        plan = record["options"][0]["plan"]
+        self.assertIn("80%", plan["message"])
+        self.assertIn("Mapbox", plan["message"])
+        self.assertLess(plan["backup"]["walk_min"], plan["backup"]["previous_walk_min"])
+        self.assertEqual(self.turn(2, "Chọn lịch 1")[1]["chat"]["active"]["itinerary"], plan["itinerary"])
+        with patch("webapp.tra_dieu_kien_chang", return_value={"rain": {"status": "unknown"}}):
+            record = self.turn(3, "Nếu mưa thì cho phương án gần hơn.")[1]["chat"]
+        result = json.loads(record["messages"][-1]["content"])
+        self.assertEqual(result["status"], "khong_co_tuyen_ngan_hon")
+        self.assertIn("Chưa có dự báo", result["message"])
+
+    def test_backup_without_provider_clearly_labels_the_estimate(self):
+        self.create()
+        with patch("webapp.tra_dieu_kien_chang", return_value={
+            "rain": {"status": "unknown"}, "traffic": {"status": "unknown"},
+        }):
+            record = self.turn(1, "Nếu mưa hoặc đường tắc thì cho tao phương án gần hơn.")[1]["chat"]
+        self.assertTrue(record["options"], record["messages"][-1]["content"])
+        plan = record["options"][0]["plan"]
+        self.assertIn("Chưa có dự báo mưa", plan["message"])
+        self.assertIn("Chưa có dữ liệu ùn tắc", plan["message"])
+        self.assertEqual(plan["condition_check"]["traffic"]["status"], "unknown")
+
     def test_web_defaults_are_visible_and_can_be_changed(self):
         with patch("webapp.has_catalog", return_value=True):
             status, result = self.create("Tạo cho tôi một lịch trình foodtour")

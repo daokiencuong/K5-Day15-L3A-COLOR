@@ -120,3 +120,10 @@ Thực hiện một lần trên dự án Supabase dùng để kiểm thử của
 | Cổng 8000 đang được dùng hoặc hiện bản cũ | Dừng tiến trình Foodtour cũ rồi chạy lại. Nếu dùng `WEB_PORT` khác, cập nhật URL localhost tương ứng trong phần cấu hình OAuth và mở đúng cổng đó. |
 
 Giao diện chính nằm ở `blendy/tour.html`. Sau khi chỉnh phần HTML hoặc CSS trong bộ sinh giao diện, chạy `python blendy/_gen/build_tour.py` rồi khởi động lại server.
+
+## 6. Đổi lịch giữa chuyến
+
+- `Lúc 5h chiều muốn ăn ở Bún Bò Huế tại 10 Phố Mẫu được không?` Kiểm tên, chi nhánh, giờ, giá và tuyến. Nếu danh mục có nhiều kết quả, gửi tên kèm địa chỉ hoặc link Google Maps đầy đủ có tên hoặc tọa độ quán. Các ví dụ dùng tên và địa chỉ minh họa.
+- `17:00 phải có mặt ở quán này, đổi bữa trưa cũng được.` Giữ giờ hẹn và chỉ thay những bữa khách cho phép. Phương án chỉ được áp dụng sau khi chọn.
+- `Đã ăn sáng và đã ăn trưa. Đang ở Nhà hát Lớn lúc 16:45. Tao tới trễ 30 phút.` Mốc đi tiếp tính từ 16:45 cộng 30 phút. Nếu hết giờ để giữ đủ các bữa, agent hỏi bữa nào có thể bỏ hoặc đổi.
+- **Dự phòng mưa, tắc đường** tìm phương án ít đi bộ hơn và có thể tra chặng tới của lịch đang dùng. Đặt `FOODTOUR_WEATHER_ENABLED=1` để tra xác suất mưa theo giờ từ Open-Meteo. Đặt `MAPBOX_TRAFFIC_TOKEN` để tra ùn tắc ô tô qua Mapbox gần giờ đi. Khi nguồn chưa có kết quả, phản hồi ghi rõ phần dữ liệu thiếu. Thời gian đi bộ vẫn là ước tính từ tọa độ quán. [Open-Meteo](https://open-meteo.com/en/docs) · [Mapbox Directions](https://docs.mapbox.com/api/navigation/directions/)

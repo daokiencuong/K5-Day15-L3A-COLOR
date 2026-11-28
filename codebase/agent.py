@@ -6,9 +6,9 @@ from datetime import datetime, timedelta, timezone
 
 from ai import call_model
 from foodtour import DATE_LITERAL, MONEY_LITERAL, PER_MEAL_PRICE, Foodtour, explicit_constraints, normalized
-from tools import kiem_lich_trinh, lap_lich_quan_tham_khao, tra_danh_muc, tra_giao_thong, tra_thoi_tiet
+from tools import kiem_lich_trinh, lap_lich_quan_tham_khao, tra_danh_muc, tra_dieu_kien_chang, tra_giao_thong, tra_thoi_tiet
 from tracing import note
-from trip import REPLAN, TripSession, guarded, meal_appointments, requests_reservation
+from trip import DELAY, REPLAN, TripSession, backup_conditions, guarded, meal_appointments, requests_reservation
 
 
 SYSTEM = (
@@ -45,9 +45,10 @@ CHANGE_SYSTEM = LISTING_SYSTEM + (
     "Vị trí và giờ hiện tại lần lượt là start_point và start_time. Ngân sách còn lại là budget_vnd. "
     "Không điền thông tin được giữ nguyên hoặc suy đoán bữa người dùng đã ăn. "
     "Xếp lại phần còn lại, giữ quán hoặc đổi giờ một bữa đều là yêu cầu plan. "
+    "Phương án dự phòng nếu mưa hoặc tắc cũng là plan. Cụm ‘phương án’ không phải tên phường hay khu vực. "
     "Tên quán được giữ là điểm đã có trong lịch. Giờ của một bữa riêng không phải start_time hay end_time của cả chuyến."
 )
-TRIP = TripSession(lap_lich_quan_tham_khao)
+TRIP = TripSession(lap_lich_quan_tham_khao, tra_dieu_kien_chang)
 HANOI_TIME = timezone(timedelta(hours=7))
 RELATIVE_DAYS = {"hom nay": 0, "ngay mai": 1, "mai": 1, "ngay kia": 2}
 RELATIVE_DAY_PATTERN = r"\b(?:hom nay|ngay mai|mai|ngay kia)\b"
@@ -79,7 +80,7 @@ def outside_scope():
 def accepts_food_request(request, *, revision=False):
     text = normalized(request)
     return not OTHER_TASK.search(text) and bool(FOOD_TOPIC.search(text) or (revision and (
-        TRIP_DETAILS.search(text) or REPLAN.search(text) or next(meal_appointments(text), None)
+        TRIP_DETAILS.search(text) or REPLAN.search(text) or DELAY.search(text) or backup_conditions(text) or next(meal_appointments(request), None)
     )))
 
 
@@ -170,7 +171,7 @@ def trip_answer(text, trip, *, use_catalog=False, interactive=False):
         return trip.accept_suggestion()
     if exact in {"huy de xuat", "giu lich cu"}:
         return trip.discard_proposals()
-    natural_update = trip.active is not None and (REPLAN.search(exact) or next(meal_appointments(text), None) or re.match(
+    natural_update = trip.active is not None and (REPLAN.search(exact) or DELAY.search(exact) or backup_conditions(exact) or next(meal_appointments(text), None) or re.match(
         r"^(?:(?:minh|toi)\s+)?(?:da an|an xong|doi bua|doi lich|doi ngay|doi quan|doi khu vuc|doi gio|doi sang mon|giu bua|bo bua|"
         r"(?:doi|chuyen) sang phuong|them (?:lai )?bua|dang o|bay gio|ngan sach|ban kinh|uu tien (?:mon|quan)|"
         r"hien tai|quan (?:bua )?(?:sang|trua|toi)|(?:muon|chan)\s+(?:doi|thay|an))\b", exact,
@@ -187,13 +188,15 @@ def trip_answer(text, trip, *, use_catalog=False, interactive=False):
             return trip.show()
         # These complete commands have an unambiguous meaning in an active trip.
         literal = normalized(update.strip().rstrip(".?!"))
+        if literal == "phuong an du phong neu mua hoac tac duong":
+            return trip.revise({}, update)
         appointments = list(meal_appointments(update))
         if len(appointments) > 1:
             return trip.revise({}, update)
         if appointments:
             (start, end), _, _, _ = appointments[0]
             rest = (normalized(update)[:start] + " " + normalized(update)[end:]).strip(" .?!")
-            if re.fullmatch(r"(?:(?:(?:toi|minh|tao) )?(?:muon )?doi)?\s*(?:duoc khong|co duoc khong|nhe|nha)?", rest):
+            if re.fullmatch(r"(?:(?:(?:toi|minh|tao) )?(?:muon )?doi\s*)?(?:luc\s*)?(?:duoc khong|co duoc khong|nhe|nha)?", rest):
                 return trip.revise(explicit_constraints(update), update)
         if re.fullmatch(r"ngan sach\s+(?:con\s+|la\s+|toi da\s+)?" + MONEY_LITERAL, literal):
             return trip.revise(explicit_constraints(update), update)
@@ -203,6 +206,8 @@ def trip_answer(text, trip, *, use_catalog=False, interactive=False):
                 return {"status": "can_lam_ro", "itinerary": [], "message": "Ngày không hợp lệ. Hãy nhập lại theo DD/MM/YYYY."}
             return trip.revise({"date": day}, update)
         extracted = extract_trip_query(CHANGE_SYSTEM, update)
+        if extracted.get("intent") == "outside_scope" and (appointments or DELAY.search(literal) or backup_conditions(literal)):
+            return trip.revise(explicit_constraints(update), update)
         if extracted.get("intent") == "outside_scope":
             return outside_scope()
         return trip.revise(extracted, update)

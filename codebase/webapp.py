@@ -12,6 +12,7 @@ from urllib.parse import urlsplit
 from uuid import UUID
 
 from chat_store import ChatStore, ChatStoreError
+from tools import tra_dieu_kien_chang
 from trip import TripSession
 
 MAX_REQUEST_LENGTH = 4000
@@ -44,7 +45,7 @@ def has_catalog():
 
 
 def restore_trip(chat, planner):
-    trip = TripSession(planner)
+    trip = TripSession(planner, tra_dieu_kien_chang)
     if chat is not None:
         try:
             trip.restore(chat["trip_state"])

@@ -9,12 +9,13 @@ from collections import Counter
 from datetime import date
 from itertools import product
 from pathlib import Path
+from urllib.parse import parse_qs, unquote_plus, urlsplit
 
 from embeddings import MODEL, relevance
 from foodtour import WINDOWS, clock, minutes, normalized
 from geo import (
-    HANOI_WARDS, address_area, address_ward, distance_m, distance_to_segment_m, hanoi_ward_name,
-    is_ward_scope, literal_area, resolve_place, venue_area_key, within_catalog_area,
+    COORDINATES, HANOI_WARDS, address_area, address_ward, distance_m, distance_to_segment_m, hanoi_ward_name,
+    is_ward_scope, literal_area, place_key, resolve_place, venue_area_key, within_catalog_area,
 )
 
 
@@ -116,6 +117,43 @@ def document(venue):
     return " | ".join(value for value in (venue["venue"], venue["category"], venue["address"]) if value)
 
 
+def venue_matches(reference, listings):
+    """Resolve explicit catalog names, addresses, or place information contained in a Maps URL."""
+    point = None
+    if reference.startswith("https://"):
+        try:
+            url = urlsplit(reference)
+            if url.hostname not in {"www.google.com", "google.com", "maps.google.com", "www.google.com.vn"}:
+                return []
+            pin = re.search(r"!3d(\d+\.\d+)!4d(\d+\.\d+)", url.path)
+            query = parse_qs(url.query)
+            reference = query.get("query", query.get("q", [""]))[0]
+            if not reference and (place := re.search(r"/maps/place/([^/]+)", url.path)):
+                reference = unquote_plus(place[1])
+            coordinates = COORDINATES.fullmatch(reference)
+            if coordinates or pin:
+                point = tuple(map(float, (coordinates or pin).groups()))
+                if not within_catalog_area(point):
+                    return []
+                if coordinates:
+                    reference = ""
+        except ValueError:
+            return []
+    name, separator, address = reference.partition(" tai ")
+    if not separator:
+        name, separator, address = reference.partition(",")
+    key = place_key(name)
+    names = {key, key.removeprefix("quan ")} - {""}
+    named = [venue for venue in listings if (not names and point is not None)
+             or place_key(venue["venue"]) in names or place_key(venue["address"] or "") in names]
+    if address:
+        address_key = place_key(address)
+        named = [venue for venue in named if address_key and place_key(venue["address"] or "").startswith(address_key)]
+    if point is not None:
+        named = [venue for venue in named if distance_m(venue["point"], point) <= 60]
+    return list({(venue["venue"], venue["address"]): venue for venue in named}.values())
+
+
 def canonical_preference(preference, listings):
     terms = normalized(preference)
     categories = {venue["category"] for venue in listings}
@@ -161,6 +199,22 @@ def plan_listings(query, rows, request, progress=None):
     if slots is None:
         slots = ("breakfast", "lunch", "snack", "dinner") if query.get("snack") == "required" else ("breakfast", "lunch", "dinner")
     listings = [venue for venue in all_venues if venue["category"]]
+    locks = dict(progress.get("locked", {}))
+    for slot in slots:
+        lock = locks.get(slot, {})
+        if "reference" not in lock:
+            continue
+        matches = venue_matches(lock["reference"], listings)
+        if len(matches) > 1:
+            addresses = " hoặc ".join(venue["address"] or "chi nhánh chưa rõ địa chỉ" for venue in matches[:3])
+            return result("can_lam_ro", f"Có nhiều quán trùng tên. Bạn muốn chi nhánh ở {addresses}? Gửi lại giờ muốn ghé kèm địa chỉ nhé.")
+        if not matches:
+            return result("can_lam_ro", "Mình chưa xác định được quán có đủ dữ liệu trong danh mục. Gửi lại giờ muốn ghé, tên đầy đủ và địa chỉ hoặc link Google Maps có tên quán nhé.")
+        venue = matches[0]
+        locks[slot] = {key: value for key, value in lock.items() if key != "reference"} | {
+            "venue": venue["venue"], "address": venue["address"],
+        }
+    progress = progress | {"locked": locks}
     search_area = None
     name = query.get("venue_area")
     ward = None
@@ -263,9 +317,12 @@ def plan_listings(query, rows, request, progress=None):
         end_leg = {"destination": destination[0], "walk_estimate_min": final_walk, "arrival_time_estimate": clock(arrival)} if destination else None
         return result("lich_tham_khao", "Giờ mở quán và khoảng giá lấy từ CSV. Hãy xác nhận giờ bán món và giá suất với quán.",
                       itinerary=itinerary, total_price_range_vnd=[lower, upper], total_walk_estimate_min=walk,
-                      start_point=origin[0], end_leg=end_leg, search_area=search_area, weather_status="unknown", traffic_status="unknown",
+                      start_point=origin[0], start_coordinates=list(origin[1]), end_leg=end_leg, search_area=search_area,
+                      weather_status="unknown", traffic_status="unknown",
                       embedding_model=MODEL, objective=objective)
 
+    if progress.get("prefer_shorter_walk"):
+        return render(closest[0], "it_di_bo")
     primary = render(best_match, "sat_so_thich")
     for option in closest:
         if option[0][3] != best_match[0][3]:

@@ -124,7 +124,7 @@ def literal_area(request, *, venue_area=None):
         if center:
             fields["area_center"] = center[1].strip()
     area_boundary = r"(?=\s*(?:[,;.!?]|\s+(?:ngay|vao ngay|voi|ngan sach|di bo|xuat phat|uu tien|thoi|ban kinh)\b|$))"
-    scopes = r"\b(?:khu vuc\s+(?:(?:sang|thanh)\s+)?|(?=phuong\s+))(.+?)"
+    scopes = r"\b(?:khu vuc\s+(?:(?:sang|thanh)\s+)?|(?=phuong\s+(?!an\b)))(.+?)"
     for area in re.finditer(scopes + area_boundary, text):
         before = text[:area.start()]
         if re.search(

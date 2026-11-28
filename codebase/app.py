@@ -35,6 +35,7 @@ def main(args=None) -> int:
         import tracing
         from agent import TripSession, answer, lap_lich_quan_tham_khao
         from chat_store import ChatStore, ChatStoreError
+        from tools import tra_dieu_kien_chang
     except Exception as e:  # lỗi cú pháp, thiếu thư viện… trong codebase/
         print("Không nạp được codebase/ — lỗi ở %s: %s: %s" % (_where(e), type(e).__name__, e))
         print("Sửa lỗi rồi chạy lại. Cách nối model: docs/connect-model.md")
@@ -43,7 +44,7 @@ def main(args=None) -> int:
         from webapp import serve
         return serve(answer, lap_lich_quan_tham_khao)
 
-    trip = TripSession(lap_lich_quan_tham_khao)
+    trip = TripSession(lap_lich_quan_tham_khao, tra_dieu_kien_chang)
     chat = None
     try:
         store = ChatStore.configured()
@@ -91,7 +92,7 @@ def main(args=None) -> int:
                     chat = selected
                     print(f"Đã mở chat {chat['id']}. Dùng /history hoặc Xem lịch.")
                 elif command == "/new":
-                    trip, chat = TripSession(lap_lich_quan_tham_khao), None
+                    trip, chat = TripSession(lap_lich_quan_tham_khao, tra_dieu_kien_chang), None
                     print("Đã bắt đầu chat mới. Chat sẽ được tạo khi bạn gửi tin nhắn.")
                 elif command == "/history":
                     if chat is None:

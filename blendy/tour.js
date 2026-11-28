@@ -188,7 +188,9 @@ function renderTurnStatus(record, saved) {
     status("Bạn có muốn hủy lịch đang dùng? Lịch sử chat vẫn được lưu.");
   } else if (reply?.status === "da_huy_lich") {
     status(describe(last.content));
-  } else if (reply?.appointment && record.options.length) {
+  } else if ((reply?.appointment || reply?.delay || reply?.backup) && record.options.length) {
+    status(reply.message);
+  } else if (reply?.status === "khong_co_tuyen_ngan_hon") {
     status(reply.message);
   } else if (reply?.trip_state === "de_xuat" && record.options.length) {
     const proposedArea = reply.search_area?.venue_area;
@@ -198,6 +200,8 @@ function renderTurnStatus(record, saved) {
     status("Lượt vừa rồi chạy bằng danh mục mẫu." + activeNote, true);
   } else if (reply?.status && !["lich_hop_le", "lich_tham_khao", "da_hoan_tat"].includes(reply.status)) {
     status(describe(last.content) + activeNote, true);
+  } else if (reply?.trip_state === "dang_dung" && reply.message?.startsWith("Đã cập nhật")) {
+    status(reply.message);
   } else {
     status([saved ? "Đã lưu vào Lịch của tôi." : "", reply?.assumption_notice].filter(Boolean).join(" "));
   }
@@ -241,7 +245,8 @@ function renderOptions(record) {
     ui.tripOptions.append(command(text, text));
   }
   if (record?.active?.status === "lich_tham_khao" && record.active.itinerary?.length) {
-    ui.tripOptions.append(replanButton("Xếp lại phần còn lại"));
+    ui.tripOptions.append(replanButton("Xếp lại phần còn lại"),
+      command("Dự phòng mưa, tắc đường", "Phương án dự phòng nếu mưa hoặc tắc đường"));
   }
   if (record?.active) ui.tripOptions.append(command("Hủy lịch đang dùng", "Hủy lịch đang dùng"));
   ui.tripOptions.hidden = !ui.tripOptions.children.length;

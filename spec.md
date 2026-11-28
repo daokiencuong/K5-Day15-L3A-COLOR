@@ -166,6 +166,8 @@ Ca `FT15` minh họa chờ hết mưa mới khởi hành. Ca `FT22` kiểm khả
 | 28/11/2026, sau CP2 | Hỗ trợ Claude Sonnet 5.5 trong adapter Anthropic | Chia trường trích xuất thành các nhóm nhỏ để Claude biên dịch được schema JSON. Adapter trả các trường về cấu trúc phẳng mà planner đang dùng. |
 | 28/11/2026, sau CP2 | Hủy lịch có xác nhận và xếp lại các bữa chưa ăn quanh một quán muốn giữ | Khách có thể đổi ý giữa chuyến. Kiểm thử web bao phủ bước hỏi vị trí và giờ, mở lại chat, giữ đúng quán, chọn lịch mới và hủy lịch. |
 | 28/11/2026, sau CP2 | Đổi giờ ghé một quán trong lịch | Kiểm thử web bao phủ cách viết “tối 5h”, giờ đóng cửa, thời gian di chuyển, ngân sách còn lại và yêu cầu giờ mơ hồ. |
+| 28/11/2026, sau CP2 | Đổi sang quán chỉ định, giữ giờ hẹn và xử lý đến trễ | Khách có thể đưa tên hoặc link Maps có thông tin quán, cho phép đổi một bữa khác và xem giờ mới trước khi xác nhận. |
+| 28/11/2026, sau CP2 | Phương án ít đi bộ khi có nguy cơ mưa hoặc tắc đường | So sánh thời gian đi bộ ước tính. Tra dữ liệu chặng tới khi có cấu hình Open-Meteo hoặc Mapbox, báo rõ khi nguồn chưa có kết quả. |
 
 **Sau CP4 (đến 23:59 Thứ Bảy 28/11)** (sửa theo góp ý — không sửa chuẩn "đạt", câu thử, số bằng chứng, kết quả các lượt đã chạy)
 
