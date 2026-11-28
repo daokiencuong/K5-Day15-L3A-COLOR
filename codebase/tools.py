@@ -6,6 +6,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from catalog_csv import plan_listings, read_csv
+from conditions import check_conditions
 from tracing import tool
 
 
@@ -32,6 +33,12 @@ def tra_thoi_tiet(day):
 def tra_giao_thong(day):
     """Tra giao thông mock · ngày ISO tại Hà Nội · tuyến tắc hoặc None · chỉ đọc."""
     return fixture()["traffic_by_date"].get(day)
+
+
+@tool
+def tra_dieu_kien_chang(day, source, stop, kinds):
+    """Tra điều kiện chặng tới · ngày, tọa độ, điểm đến và loại điều kiện · trạng thái có nguồn · chỉ đọc qua HTTPS."""
+    return check_conditions(day, source, stop, kinds)
 
 
 @tool
