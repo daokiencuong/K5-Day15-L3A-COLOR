@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="bowl" x1="14" y1="34" x2="51" y2="56" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#E83E9B"/>
+      <stop offset="1" stop-color="#F07828"/>
+    </linearGradient>
+    <linearGradient id="soup" x1="17" y1="27" x2="47" y2="38" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#F9D66B"/>
+      <stop offset="1" stop-color="#FFF1C2"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="17" fill="#17121E"/>
+  <path d="m39 11 15 15M45 9 31 24" stroke="#F5C542" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M20 22c-3-3 3-5 0-8M29 20c-3-3 3-5 0-8" stroke="#E969AA" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M11 32c0 12 8 22 21 22s21-10 21-22H11Z" fill="url(#bowl)" stroke="#FFF5DE" stroke-width="2" stroke-linejoin="round"/>
+  <ellipse cx="32" cy="32" rx="21" ry="7" fill="#FFF5DE"/>
+  <ellipse cx="32" cy="32" rx="17" ry="4.5" fill="url(#soup)"/>
+  <path d="M22 32c3-3 5 3 8 0s5 3 8 0" stroke="#C96524" stroke-width="2" stroke-linecap="round"/>
+  <circle cx="24" cy="30.5" r="1.5" fill="#4F8B52"/>
+  <circle cx="40" cy="33" r="1.5" fill="#E54D5C"/>
+  <path d="M23 57h18" stroke="#F5C542" stroke-width="3" stroke-linecap="round"/>
+</svg>
