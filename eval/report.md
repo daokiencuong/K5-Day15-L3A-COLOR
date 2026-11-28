@@ -1,44 +1,26 @@
-# Báo cáo đánh giá — lượt 1 → một cải tiến → lượt 2
-
-> Điền ở guide bước 4.1. Lượt 1 trước **CP3 10:00 Thứ Bảy 28/11**, lượt 2 trước **CP4 14:30 Thứ Bảy 28/11**, cùng bộ câu thử, cùng cách chấm. Chấm ở rubric R5.
-> Số lấy từ `python run.py score eval/run-1.csv` (và `run-2.csv`) sau khi điền cột `pass`. **Kết quả thấp ghi thật vẫn đủ điểm.**
-> Không được: sửa chuẩn "đạt", bỏ câu thử trượt, sửa `expected` cho khớp output, sửa kết quả lượt đã chạy.
+# Báo cáo đánh giá · CP3 COLOR
 
 ## 1. Kết quả
 
-Kiểm thử CP3 ngoại tuyến đạt 30/30 ca, 0 lịch vi phạm. Khung ghi `run-mock.csv` với model `fake` và token bằng 0. Lượt kiểm kết nối `run-try@20261127-234649` gọi Anthropic cho 3 ca, cả 3 trả HTTP 401 `authentication_error`. Chưa có lượt model thật đủ điều kiện đưa vào bảng dưới.
+Lượt 1 gọi `claude-sonnet-5-5` cho 30 câu và ghi nhận tổng cộng 52.490 token vào, 2.267 token ra. Không có lỗi gọi API trong lượt này. Kết quả là **26/30 (86,7%) và 0 lịch vi phạm được trả cho khách**, đạt ngưỡng CP2. Lệnh `score` làm tròn thành 87%.
 
 | Lượt | Run ID | Đạt / tổng | % | thuong | kho | tu_choi | So với chuẩn "đạt" |
 |---|---|---|---|---|---|---|---|
-| 1 | | __/__ | | __/__ | __/__ | __/__ | đạt / chưa |
-| 2 | | __/__ | | __/__ | __/__ | __/__ | đạt / chưa |
+| 1 | `run-1@20261128-091242` | 26/30 | 86,7% | 2/3 | 22/25 | 2/2 | Đạt, 0 lịch vi phạm |
 
-Kết quả từng câu: `eval/run-1.csv`, `eval/run-2.csv`. Trace: `traces/run-1.jsonl`, `traces/run-2.jsonl`.
+Nhóm ca có lịch theo đáp án đạt 11/13. Nhóm ca còn lại đạt 15/17. [Kết quả từng câu](run-1.csv) · [Trace](../traces/run-1.jsonl).
 
-## 2. Lỗi lượt 1 — gom thành nhóm có tên
+## 2. Lỗi lượt 1
 
-| Nhóm lỗi | Số câu | Câu |
+Ở cả 4 câu trượt, trace ghi Claude trả `intent=reserve_table` dù người dùng đang yêu cầu xếp lịch. Chương trình từ chối với mã `dat_ban_ngoai_pham_vi` trước bước lập lịch.
+
+| Câu | Yêu cầu | Đáp án cần có |
 |---|---|---|
-| vd: bịa nguồn *(ví dụ)* | | |
-| vd: đoán khi thiếu thông tin *(ví dụ)* | | |
-| | | |
+| FT08 | Bánh cuốn buổi sáng và thêm hai bữa | Báo thiếu giờ bán bánh cuốn trong danh mục |
+| FT13 | Lẩu gà buổi tối, tổng ngân sách 250.000 đồng | Báo không khả thi vì giá nguyên phần làm vượt ngân sách |
+| FT22 | Ăn ba bữa, đi xe máy và tránh chặng tắc đường | Trả lịch hợp lệ qua quán tối khác |
+| FT26 | Ba bữa chay trong 160.000 đồng | Trả lịch hợp lệ trong ngân sách |
 
-**≥3 lỗi cụ thể:**
+## 3. Kiểm lại ở CP4
 
-| Câu | Input | Output | Vì sao sai |
-|---|---|---|---|
-| | | | |
-| | | | |
-| | | | |
-
-## 3. Một lần cải tiến
-
-- Nhắm vào nhóm lỗi: __ — vì sao là nhóm **đau nhất với người dùng**: __
-- Đã sửa gì (có thể vài thay đổi cùng nhắm nhóm lỗi đó): __
-- Kết quả: nhóm lỗi đó __/__ → __/__ · tổng __% → __%
-- Câu nào **tệ đi** sau khi sửa: __
-
-## 4. Còn lại
-
-- Lỗi chưa sửa + nguy hiểm thế nào: __
-- Nếu có thêm 1 tuần: __
+Ưu tiên sửa cách nhận diện yêu cầu đặt bàn. Khi chạy lượt 2, giữ nguyên bộ 30 ca và kiểm riêng rằng FT11 vẫn từ chối đặt bàn.

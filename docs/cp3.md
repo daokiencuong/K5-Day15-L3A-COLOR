@@ -2,11 +2,11 @@
 
 | Hạng mục | Tình trạng |
 | --- | --- |
-| Bằng chứng vấn đề người dùng | [7 tình huống công khai, 5 trích dẫn có vướng mắc](../evidence/summary.md). Mẫu thuận tiện. |
+| Bằng chứng vấn đề người dùng | [7 tình huống công khai, 5 trích dẫn có vướng mắc](../evidence/summary.md). Hai form bổ sung có 3 phản hồi hỏi sâu và 5 phản hồi khảo sát, trong đó lần lượt 2 và 4 qua sàng lọc. |
 | Benchmark | 30 ca gồm 25 ca khó, 2 ca từ chối và 10 ca gắn nguồn người dùng hoặc dữ liệu thật. |
-| Spec và thẻ dữ liệu | [Spec §0–§7](../spec.md) và [Data Card](../data/DATA_CARD.md). |
-| Lượt 1 model thật và run ID | Claude đã được nối ở cấp code. Chờ key Anthropic để gọi thật và đo token. |
-| Video 30 giây và link cho BTC | Chờ một lượt terminal gọi Claude thật. |
+| Spec và thẻ dữ liệu | [Spec §0–§7 và bảng impact](../spec.md) cùng [Data Card](../data/DATA_CARD.md). |
+| Lượt 1 model thật và run ID | `run-1@20261128-091242`, `claude-sonnet-5-5`, 26/30 (86,7%), 0 lịch vi phạm. [Kết quả](../eval/run-1.csv) · [Báo cáo](../eval/report.md). |
+| Video 30 giây và link cho BTC | Nhóm quay và điền link vào form. Ca tránh mưa đã chạy được bằng Claude thật. |
 
 ## Chạy terminal
 
@@ -55,7 +55,7 @@ python run.py score eval/run-1.csv
 python run.py simulate --try
 ```
 
-Ở lệnh đầu, kiểm tên model và token thực đo. Dùng đúng tên lượt do khung in ra nếu số lượt khác 1. Bộ chấm chỉ điền `pass` và `ghi_chu` vào lượt thật chưa chấm. Ghi run ID, x/N, số lịch vi phạm và các lỗi vào [báo cáo](../eval/report.md). Chuẩn CP2 là ≥85% và 0 lịch vi phạm. Với 30 ca, tối thiểu 26 ca đạt.
+Ở lệnh đầu, kiểm tên model và token thực đo. Lượt 1 đã chấm, có thể kiểm lại bằng `python run.py score eval/run-1.csv`. Khi chấm lượt mới, truyền đúng tên file khung in ra. Bộ chấm chỉ điền `pass` và `ghi_chu` vào lượt thật chưa chấm. Ghi run ID, x/N, số lịch vi phạm và các lỗi vào [báo cáo](../eval/report.md). Chuẩn CP2 là ≥85% và 0 lịch vi phạm. Với 30 ca, tối thiểu 26 ca đạt.
 
 Chạy `python eval/check_safety.py` để kiểm hai tình huống chống lệnh chèn và bảy câu ngoài phạm vi. Câu ngoài phạm vi rõ ràng bị từ chối trước khi gọi model, kể cả khi kèm tiền tố `Quán thật:` hoặc `Đổi lịch:`. Nếu câu qua vòng lọc ban đầu, Claude vẫn có thể trả `outside_scope` và hệ thống sẽ dừng trước bước lập lịch. Các ca kiểm này nằm ngoài bộ benchmark.
 

@@ -27,10 +27,13 @@ Các ghi nhận trên là ví dụ ban đầu về thời gian tìm quán, chờ
 - VietnamNet ghi nhận một quán chay Hà Nội phục vụ phở vào thứ Hai và thứ Ba, bún bò Huế từ thứ Tư đến Chủ nhật. Bài viết cũng ghi giá nhóm món chính khoảng 25.000–40.000 đồng một bát. Ví dụ này cho thấy lịch ăn cần phân biệt giờ mở quán với ngày bán món. [Bài ghi nhận của VietnamNet](https://vietnamnet.vn/khach-tay-khach-ta-xep-hang-tu-phuc-vu-do-chay-trong-can-nha-co-o-ha-noi-2467480.html)
 - Dân trí mô tả hành trình ăn một ngày ở Hà Nội với nhiều điểm, giờ mở và giá tham khảo. Bài lưu ý quán đông cuối tuần và khách nên đi sớm để giảm thời gian chờ. [Bài ghi nhận của Dân trí](https://dantri.com.vn/du-lich/food-tour-ha-noi-voi-500000-dong-an-du-mon-ngon-dac-san-pho-co-20250405110934570.htm)
 
-## Phần đang xác minh
+## Phản hồi do nhóm thu thập
 
-Các nguồn bổ sung làm rõ bối cảnh giờ bán, giá và việc chờ. Bước tiếp theo là hỏi khách đúng đối tượng để đo mức phổ biến và tác động của từng vấn đề.
+Đối chiếu mục Câu trả lời của hai Google Form do nhóm cung cấp sáng 28/11/2026. Chỉ công bố số tổng hợp và nội dung đã ẩn danh.
 
-Nguồn tiếp theo là phỏng vấn ngắn hoặc review công khai có ghi trải nghiệm tự lên lịch ăn nhiều điểm. Chỉ ghi nhận ca kể lại một chuyến cụ thể. Với mỗi ca, ghi điều người dùng dự định, điều buộc họ đổi kế hoạch, số phút hoặc số tiền phát sinh nếu họ nhớ, và câu dẫn nguyên văn. Đếm số người gặp vấn đề trên tổng số người được hỏi, phân biệt các lý do như hụt giờ bán, chặng đi lâu, mưa hoặc giá lệch dự kiến.
+| Nguồn | Nhận được | Qua câu sàng lọc | Kết quả quan sát |
+| --- | ---: | ---: | --- |
+| Form hỏi sâu về chuyến đầu | 3 | 2/3 tự chọn hoặc xếp chỗ ăn | Hai phản hồi hợp lệ báo mất khoảng 60 và 120 phút lên lịch. Một ca có mô tả đủ chi tiết. Người trả lời đã đổi quán sau khi đọc thêm review, và kể một bữa khác phải chờ khoảng 15 phút rồi bỏ điểm cà phê tiếp theo. Cùng người đó báo chỉnh lịch 2 lần trong 30 ngày qua, 1 lần có sự cố phải đổi quán. |
+| Form khảo sát | 5 | 4/5 ở ngoài nhóm và từng tự chọn hoặc xếp chỗ ăn | Cả 5 chọn từng gặp khó để khớp thời gian hoặc ngân sách, nên cả 4 phản hồi qua sàng lọc đều chọn Có. |
 
-Câu hỏi mở đầu cho người dùng là “Lần gần nhất bạn đi Hà Nội một mình và dự định ăn ở nhiều điểm, bữa nào đã phải thay đổi? Điều gì xảy ra và bạn mất thêm bao nhiêu phút hoặc tiền?”
+Một lời kể từ form hỏi sâu: “so sánh giờ mở cửa và đánh giá rồi chuyển sang một quán ít đông hơn”. Đây là bằng chứng bổ sung về việc đổi quán khi lên lịch. Form hỏi sâu có 2 phản hồi qua sàng lọc, khảo sát có 4. Nhóm dùng 7 tình huống công khai và 5 trích dẫn làm nguồn chính của CP3. Mẫu nhỏ và được chọn theo chủ đề nên tần suất theo tháng vẫn cần đo thêm.

@@ -1,6 +1,6 @@
 # AI SPEC · Foodtour Hà Nội một ngày · Nhóm COLOR
 
-Track C · Mini Hackathon AI20K · Bản thiết kế CP2
+Track C · Mini Hackathon AI20K · Hồ sơ CP3
 
 ## §0. Phạm vi
 
@@ -8,7 +8,7 @@ Một khách đi Hà Nội một mình muốn có lịch ăn sáng, trưa, tối
 
 ## §1. Bài toán người dùng
 
-Khách muốn thử nhiều món Hà Nội trong một ngày và phải đối chiếu giờ bán từng món, giá suất một người và thời gian đi giữa các quán. Nguồn công khai ghi nhận một khách đi một mình chờ khoảng 30 phút rồi hủy món và một nhóm khách lần đầu mất khoảng 30 phút tìm quán. Nhóm cần xác minh tần suất và mức tác động đối với khách đi một mình. Xem [tiến độ bằng chứng](evidence/summary.md).
+Khách muốn thử nhiều món Hà Nội trong một ngày và phải đối chiếu giờ bán từng món, giá suất một người và thời gian đi giữa các quán. Nguồn công khai ghi nhận một khách đi một mình chờ khoảng 30 phút rồi hủy món và một nhóm khách lần đầu mất khoảng 30 phút tìm quán. Hai phản hồi hỏi sâu qua sàng lọc báo mất khoảng 60 và 120 phút lên lịch. Bốn người qua sàng lọc khảo sát đều báo khó khớp thời gian hoặc ngân sách. [Bằng chứng và giới hạn](evidence/summary.md).
 
 ## §2. Đầu vào và kết quả
 
@@ -16,9 +16,17 @@ Khách muốn thử nhiều món Hà Nội trong một ngày và phải đối c
 - `lich_hop_le` trả lịch kèm tổng tiền món, giá và đánh giá từng điểm, giờ khởi hành và phút di chuyển từng chặng, trạng thái mưa và giao thông, cùng phiên bản dữ liệu. `can_lam_ro` chỉ rõ trường còn thiếu hoặc mơ hồ. `thieu_du_lieu` nêu trường cần xác minh. `khong_kha_thi` nêu ràng buộc cản trở và gợi ý điều chỉnh để khách quyết định. `tu_choi` áp dụng cho yêu cầu ngoài phạm vi như đặt bàn hoặc lên lịch ngoài Hà Nội.
 - Khách chọn có đi theo lịch hoặc có nới ràng buộc hay không. Yêu cầu về dị ứng cần xác nhận với quán vì dữ liệu mẫu không có thông tin chế biến chéo.
 
-### Tác động cần đo
+### Bảng impact cho thí điểm
 
-Trong 7 tình huống công khai đã mã hóa có 5 tình huống gặp vướng mắc, gồm 3/5 trường hợp đi một mình. Một nhóm khách đi khoảng 30 phút mới thấy quán bún chả đóng dịp Tết. Đây là các quan sát theo từng chuyến. Nhóm chưa có số liệu về số người đi một mình gặp vấn đề mỗi tháng hoặc số phút phát sinh trung bình. Cần đo số phút đi và chờ phát sinh khi phải đổi quán trong một chuyến. [Bằng chứng và giới hạn](evidence/summary.md).
+Trong 7 tình huống công khai đã mã hóa có 5 tình huống gặp vướng mắc, gồm 3/5 trường hợp đi một mình. Nhóm so sánh ba hướng trên cùng một kịch bản thí điểm giả định 100 khách hoạt động mỗi tháng, tương ứng quy mô thấp trong [persona chi phí](cost/personas.yaml). Với mỗi hướng, tạm dùng 10 khách bị ảnh hưởng và 1 sự cố mỗi khách mỗi tháng *(tự ước tính)* để so sánh. Ba dòng là ba kịch bản độc lập.
+
+| Hướng | Khách gặp / tháng | Lần / khách / tháng | Phút / lần | Impact / tháng | Làm kịp CP3? | Quyết định |
+| --- | ---: | ---: | ---: | ---: | --- | --- |
+| Ghép ba bữa theo giờ bán và thời gian đi | 10 | 1 | 30, quan sát ở một chuyến tới quán đã đóng (E03) | 300 phút *(tự ước tính)* | Có, trên danh mục và tuyến mẫu | Chọn |
+| Dự đoán thời gian chờ món | 10 | 1 | 30, một khách hủy món sau khi chờ (E05) | 300 phút *(tự ước tính)* | Thiếu lịch sử chờ tại quán | Để sau |
+| Theo dõi xác nhận đặt bàn | 10 | 1 | 10 *(tự ước tính)*. E02 ghi sự cố nhưng thiếu thời gian xử lý | 100 phút *(tự ước tính)* | Cần xác nhận từ quán | Ngoài lát cắt |
+
+Chọn ghép ba bữa vì có thể kiểm trực tiếp giờ bán, tổng tiền và thời gian đi ngay trong bản thử. Phút quan sát đại diện cho từng tình huống, còn số khách, số lần và impact theo tháng là giả định của bài toán. [Bằng chứng E02, E03 và E05](evidence/summary.md).
 
 ## §3. Dữ liệu và công cụ
 
@@ -122,7 +130,7 @@ python run.py eval
 python eval/grade_mock.py
 ```
 
-Ca `FT15` minh họa chờ hết mưa mới khởi hành. Ca `FT22` minh họa đổi quán tối để tránh chặng tắc đường. Khi chạy model giả, khung lưu `eval/run-mock.csv` và báo lượt chưa đủ điều kiện tính là lượt model thật. `python eval/grade_mock.py` đọc file này và in số đo kiểm thử mock.
+Ca `FT15` minh họa chờ hết mưa mới khởi hành. Ca `FT22` kiểm khả năng đổi quán tối để tránh chặng tắc đường. Lượt 1 gọi `claude-sonnet-5-5` đạt 26/30, tương đương 86,7%, và có 0 lịch vi phạm. [Báo cáo lượt 1](eval/report.md). Khi chạy ngoại tuyến, khung lưu `eval/run-mock.csv` để kiểm tra riêng bằng `python eval/grade_mock.py`.
 
 ## §7. Chuẩn đạt CP2
 
