@@ -170,6 +170,7 @@ Ca `FT15` minh họa chờ hết mưa mới khởi hành. Ca `FT22` kiểm khả
 | 28/11/2026, sau CP2 | Phương án ít đi bộ khi có nguy cơ mưa hoặc tắc đường | So sánh thời gian đi bộ ước tính. Tra dữ liệu chặng tới khi có cấu hình Open-Meteo hoặc Mapbox, báo rõ khi nguồn chưa có kết quả. |
 | 28/11/2026, sau CP2 | Xác nhận rõ phương án khách đã chọn | Chat nêu phương án đang dùng. Giao diện thay câu mô tả CSV trong lịch cũ bằng thông báo về lịch. |
 | 28/11/2026, sau CP2 | Bỏ dòng mô tả nguồn ở lịch đã lưu | Khung lịch hiển thị các bữa, giá và thời gian đi bộ. Chat giữ thông báo về lịch và nguyên nhân khi chưa xếp được. |
+| 28/11/2026, sau CP2 | Chỉnh thanh nhập và các nút tài khoản | Dấu focus ôm quanh thanh nhập. Các nút gợi ý, gửi và tài khoản dễ phân biệt trên nền sáng và màn hình nhỏ. |
 
 **Sau CP4 (đến 23:59 Thứ Bảy 28/11)** (sửa theo góp ý — không sửa chuẩn "đạt", câu thử, số bằng chứng, kết quả các lượt đã chạy)
 
