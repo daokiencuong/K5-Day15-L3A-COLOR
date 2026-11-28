@@ -32,20 +32,38 @@ def read_csv(path):
         return [{key: (value or "").strip() for key, value in row.items() if key in FIELDS or key == "ward"} for row in reader]
 
 
+def listing_point(row):
+    try:
+        point = float(row["latitude"]), float(row["longitude"])
+    except ValueError:
+        return None
+    return point if within_catalog_area(point) else None
+
+
+def listing_price(row):
+    prices = re.fullmatch(r"([\d.]+)\s*[–-]\s*([\d.]+)\s*VND", row["price_range"], flags=re.IGNORECASE)
+    if prices:
+        try:
+            low, high = (int(value.replace(".", "")) for value in prices.groups())
+        except ValueError:
+            return None
+        if 0 < low <= high:
+            return [low, high]
+    return None
+
+
 def as_venue(row):
     if not row["name"] or normalized(row["operating_days"]).replace(" ", "") not in {"thuhai–chunhat", "thuhai-chunhat"}:
         return None
-    prices = re.fullmatch(r"([\d.]+)\s*[–-]\s*([\d.]+)\s*VND", row["price_range"], flags=re.IGNORECASE)
-    if not prices:
+    prices, point = listing_price(row), listing_point(row)
+    if not prices or not point:
         return None
     try:
-        low, high = (int(value.replace(".", "")) for value in prices.groups())
         opening, closing = minutes(row["opening_time"]), minutes(row["closing_time"])
-        point = float(row["latitude"]), float(row["longitude"])
         rating, reviews = float(row["google_rating"]), int(row["google_review_count"])
     except ValueError:
         return None
-    if not (0 < low <= high and 1 <= rating <= 5 and reviews >= 0 and within_catalog_area(point)):
+    if not (1 <= rating <= 5 and reviews >= 0):
         return None
     if closing == 0 and opening > 0:
         closing = 24 * 60
@@ -53,8 +71,65 @@ def as_venue(row):
         return None
     ward = hanoi_ward_name(row["ward"]) if row.get("ward") else address_ward(row["address"])
     return {"venue": row["name"], "category": row["category"].lstrip("· "), "address": row["address"] or None,
-            "point": point, "opening": opening, "closing": closing, "price_range_vnd": [low, high],
+            "point": point, "opening": opening, "closing": closing, "price_range_vnd": prices,
             "rating": rating, "review_count": reviews, "ward": ward}
+
+
+def nearby_listings(rows, origin, radius_m, keyword):
+    listings = []
+    for row in rows:
+        point = listing_point(row)
+        if row["name"] and point:
+            listings.append({
+                "venue": row["name"], "category": row["category"].lstrip("· "),
+                "address": row["address"] or None, "point": point,
+                "ward": hanoi_ward_name(row.get("ward") or "") or address_ward(row["address"]),
+                "row": row,
+            })
+    center = resolve_place(origin, listings) if isinstance(origin, str) else ("Vị trí của bạn", origin)
+    if center is None:
+        raise ValueError("Chưa tìm được điểm tìm kiếm. Thử một địa danh gợi ý, tên quán có trong danh mục hoặc dùng vị trí của bạn.")
+    label, point = center
+    terms = set(place_key(keyword).split())
+    matches = []
+    seen = set()
+    for venue in listings:
+        distance = distance_m(point, venue["point"])
+        words = place_key(document(venue)).split()
+        if distance > radius_m or not all(any(word.startswith(term) for word in words) for term in terms):
+            continue
+        identity = (place_key(venue["venue"]), venue["point"])
+        if identity in seen:
+            continue
+        seen.add(identity)
+        matches.append((distance, venue))
+    matches.sort(key=lambda item: (item[0], item[1]["venue"]))
+    results = []
+    for distance, venue in matches[:20]:
+        row = venue["row"]
+        try:
+            rating = float(row["google_rating"])
+        except ValueError:
+            rating = None
+        try:
+            reviews = int(row["google_review_count"])
+        except ValueError:
+            reviews = None
+        hours = None
+        try:
+            opens, closes = row["opening_time"], row["closing_time"]
+            if minutes(opens) != minutes(closes):
+                hours = [opens, closes]
+        except ValueError:
+            pass
+        results.append({
+            "name": venue["venue"], "category": venue["category"], "address": venue["address"],
+            "coordinates": venue["point"], "distance_m": round(distance),
+            "price_range_vnd": listing_price(row), "hours": hours, "days": row["operating_days"] or None,
+            "rating": rating if rating is not None and 1 <= rating <= 5 else None,
+            "review_count": reviews if reviews is not None and reviews >= 0 else None,
+        })
+    return {"center": label, "total": len(matches), "venues": results}
 
 
 def audit(rows):
