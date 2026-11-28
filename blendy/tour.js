@@ -112,6 +112,18 @@ function command(label, text, className) {
   return button;
 }
 
+function replanButton(label, keep = "") {
+  const button = element("button", label);
+  button.type = "button";
+  button.dataset.send = "";
+  button.addEventListener("click", () => {
+    ui.promptInput.value = "Xếp lại phần còn lại" + keep + ". Đang ở ";
+    ui.promptInput.focus();
+    status("Nhập vị trí và giờ hiện tại. Nếu đã ăn hoặc bỏ một bữa, hãy ghi rõ bữa đó.");
+  });
+  return button;
+}
+
 function renderStop(meal, number, editable) {
   const row = element("article", null, "stop-card");
   const body = element("div", null, "stop-body");
@@ -137,7 +149,10 @@ function renderStop(meal, number, editable) {
     focus.addEventListener("click", () => mapUI.focus(number));
     actions.append(focus, link("Chỉ đường", href));
   }
-  if (editable) actions.append(command("Đổi bữa " + mealNames[meal.meal_slot], "Đổi bữa " + mealNames[meal.meal_slot]));
+  if (editable) actions.append(
+    command("Đổi bữa " + mealNames[meal.meal_slot], "Đổi bữa " + mealNames[meal.meal_slot]),
+    replanButton("Xếp lại, giữ quán này", ", giữ bữa " + mealNames[meal.meal_slot]),
+  );
   if (actions.children.length) body.append(actions);
   return row;
 }
@@ -162,7 +177,11 @@ function renderTurnStatus(record, saved) {
   const reply = last?.role === "assistant" ? parseReply(last.content) : null;
   const activeArea = record?.active?.search_area?.venue_area;
   const activeNote = activeArea ? " Lịch đang dùng: " + activeArea + "." : "";
-  if (reply?.trip_state === "de_xuat" && record.options.length) {
+  if (record?.cancel_pending) {
+    status("Bạn có muốn hủy lịch đang dùng? Lịch sử chat vẫn được lưu.");
+  } else if (reply?.status === "da_huy_lich") {
+    status(describe(last.content));
+  } else if (reply?.trip_state === "de_xuat" && record.options.length) {
     const proposedArea = reply.search_area?.venue_area;
     const area = proposedArea ? " cho khu vực " + proposedArea : "";
     status(["Đã lưu đề xuất" + area + ". Bấm Chọn lịch để áp dụng.", reply.assumption_notice].filter(Boolean).join(" "));
@@ -177,6 +196,12 @@ function renderTurnStatus(record, saved) {
 
 function renderOptions(record) {
   ui.tripOptions.replaceChildren();
+  if (record?.cancel_pending) {
+    ui.tripOptions.append(command("Xác nhận hủy lịch", "Xác nhận hủy lịch"),
+      command("Không hủy lịch", "Không hủy lịch"));
+    ui.tripOptions.hidden = false;
+    return;
+  }
   for (const { number, plan } of record?.options ?? []) {
     const section = element("section");
     const meals = element("ul");
@@ -202,11 +227,15 @@ function renderOptions(record) {
     ui.tripOptions.append(element("p", `${label} từ ${format(from)} lên ${format(to)}.`),
       command("Áp dụng gợi ý", "Áp dụng gợi ý"));
   }
-  ui.tripOptions.hidden = !ui.tripOptions.children.length;
-  if (!ui.tripOptions.hidden) {
+  if (ui.tripOptions.children.length) {
     const text = record.active ? "Giữ lịch cũ" : "Hủy đề xuất";
     ui.tripOptions.append(command(text, text));
   }
+  if (record?.active?.status === "lich_tham_khao" && record.active.itinerary?.length) {
+    ui.tripOptions.append(replanButton("Xếp lại phần còn lại"));
+  }
+  if (record?.active) ui.tripOptions.append(command("Hủy lịch đang dùng", "Hủy lịch đang dùng"));
+  ui.tripOptions.hidden = !ui.tripOptions.children.length;
 }
 
 function renderHistory(messages) {

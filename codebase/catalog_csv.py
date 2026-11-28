@@ -89,7 +89,7 @@ def schedule(slots, venues, query, begins, ends, origin, destination, progress):
         if slot != "snack":
             meal_start = max(meal_start, main_end + 120)
         locked = progress.get("locked", {}).get(slot)
-        if locked:
+        if locked and "start_time" in locked:
             start_at = minutes(locked["start_time"])
             if meal_start > start_at:
                 return None

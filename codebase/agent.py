@@ -8,7 +8,7 @@ from ai import call_model
 from foodtour import DATE_LITERAL, MONEY_LITERAL, PER_MEAL_PRICE, Foodtour, explicit_constraints, normalized
 from tools import kiem_lich_trinh, lap_lich_quan_tham_khao, tra_danh_muc, tra_giao_thong, tra_thoi_tiet
 from tracing import note
-from trip import TripSession, guarded, requests_reservation
+from trip import REPLAN, TripSession, guarded, requests_reservation
 
 
 SYSTEM = (
@@ -42,7 +42,8 @@ LISTING_SYSTEM = SYSTEM + (
 CHANGE_SYSTEM = LISTING_SYSTEM + (
     "\nĐây là yêu cầu sửa lịch hiện có. Chỉ trích xuất thông tin MỚI do khách nêu. "
     "Vị trí và giờ hiện tại lần lượt là start_point và start_time. Ngân sách còn lại là budget_vnd. "
-    "Không điền thông tin được giữ nguyên hoặc suy đoán bữa người dùng đã ăn."
+    "Không điền thông tin được giữ nguyên hoặc suy đoán bữa người dùng đã ăn. "
+    "Xếp lại phần còn lại và giữ một quán trong lịch là yêu cầu plan. Tên quán được giữ là điểm đã có trong lịch, không phải sở thích hay món mới."
 )
 TRIP = TripSession(lap_lich_quan_tham_khao)
 HANOI_TIME = timezone(timedelta(hours=7))
@@ -75,7 +76,7 @@ def outside_scope():
 
 def accepts_food_request(request, *, revision=False):
     text = normalized(request)
-    return not OTHER_TASK.search(text) and bool(FOOD_TOPIC.search(text) or (revision and TRIP_DETAILS.search(text)))
+    return not OTHER_TASK.search(text) and bool(FOOD_TOPIC.search(text) or (revision and (TRIP_DETAILS.search(text) or REPLAN.search(text))))
 
 
 def extract_trip_query(system, request):
@@ -151,19 +152,29 @@ def trip_answer(text, trip, *, use_catalog=False, interactive=False):
     exact = normalized(text.strip().rstrip(".?!"))
     if exact in {"xem lich", "xem lich hien tai"}:
         return trip.show()
+    if re.fullmatch(
+        r"(?:(?:toi|minh) )?(?:muon )?(?:huy|dung) lich(?: trinh)?(?: (?:dang dung|nay|hien tai))?", exact,
+    ) or re.fullmatch(r"(?:(?:toi|minh) )?khong muon theo lich(?: trinh)? nay nua", exact):
+        return trip.request_cancel()
+    if exact == "xac nhan huy lich":
+        return trip.confirm_cancel()
+    if exact == "khong huy lich":
+        return trip.keep_active()
     if match := re.fullmatch(r"chon lich (\d+)", exact):
         return trip.choose(int(match[1]))
     if exact == "ap dung goi y":
         return trip.accept_suggestion()
     if exact in {"huy de xuat", "giu lich cu"}:
         return trip.discard_proposals()
-    natural_update = trip.active is not None and re.match(
+    natural_update = trip.active is not None and (REPLAN.search(exact) or re.match(
         r"^(?:(?:minh|toi)\s+)?(?:da an|an xong|doi bua|doi lich|doi ngay|doi quan|doi khu vuc|doi gio|doi sang mon|giu bua|bo bua|"
         r"(?:doi|chuyen) sang phuong|them (?:lai )?bua|dang o|bay gio|ngan sach|ban kinh|uu tien (?:mon|quan)|"
-        r"quan (?:bua )?(?:sang|trua|toi)|(?:muon|chan)\s+(?:doi|thay|an))\b", exact,
-    )
+        r"hien tai|quan (?:bua )?(?:sang|trua|toi)|(?:muon|chan)\s+(?:doi|thay|an))\b", exact,
+    ))
     if (separator and command == "doi lich") or natural_update:
         update = request.strip() if separator and command == "doi lich" else text
+        if trip.replan_request and re.match(r"^(?:(?:minh|toi) )?(?:dang (?:o|tai)|bay gio|hien tai)\b", normalized(update)):
+            update = update.rstrip(".?!") + ". " + trip.replan_request
         if guard := guarded(update):
             return guard
         if not accepts_food_request(update, revision=True):
@@ -234,5 +245,7 @@ def answer(text: str, *, trip=None, use_catalog=False, interactive=False) -> dic
         output = {**output, "assumption_notice": notice}
     if trip is not None and output["status"] == "lich_hop_le":
         trip.sample_plan = output
+        trip.cancelled = None
+        trip.cancel_pending = False
     note("dừng: " + output["status"])
     return {"output": json.dumps(output, ensure_ascii=False, indent=2)}

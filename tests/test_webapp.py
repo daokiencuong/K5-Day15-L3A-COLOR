@@ -153,6 +153,59 @@ class WebChatChecks(unittest.TestCase):
         self.assertEqual(self.call(token="expired")[0], 401)
         self.assertEqual(self.call(token=None)[0], 401)
 
+    def test_replan_pins_named_venue_across_turns_and_reopens(self):
+        original = self.create()[1]["chat"]["active"]
+        before = {meal["meal_slot"]: meal for meal in original["itinerary"]}
+        venue = before["dinner"]["venue"]
+        status, result = self.turn(1, f"Đã ăn sáng. Tôi muốn đổi sang lịch khác nhưng vẫn giữ {venue}.")
+        self.assertEqual(status, 200, result)
+        asked = result["chat"]
+        self.assertEqual(json.loads(asked["messages"][-1]["content"])["status"], "can_lam_ro")
+        self.assertEqual(asked["active"], original)
+        self.assertEqual(self.call(path=self.path)[1]["chat"], asked)
+        status, result = self.turn(2, "Đang ở Nhà hát Lớn lúc 12:05, còn 200.000 đồng.")
+        self.assertEqual(status, 200, result)
+        preview = result["chat"]
+        self.assertEqual(preview["active"], original)
+        self.assertTrue(preview["options"], preview["messages"][-1]["content"])
+        proposed = preview["options"][0]["plan"]
+        after = {meal["meal_slot"]: meal for meal in proposed["itinerary"]}
+        self.assertEqual(proposed["completed_meals"][0]["venue"], before["breakfast"]["venue"])
+        self.assertNotEqual(after["lunch"]["venue"], before["lunch"]["venue"])
+        self.assertEqual(after["dinner"]["venue"], venue)
+        self.assertEqual(after["dinner"]["address"], before["dinner"]["address"])
+        self.assertEqual(proposed["budget_remaining_vnd"], 200_000)
+        self.assertEqual(self.call(path=self.path)[1]["chat"], preview)
+        self.assertEqual(self.turn(3, "Chọn lịch 1")[1]["chat"]["active"]["itinerary"], proposed["itinerary"])
+
+    def test_cancelling_active_trip_requires_confirmation_and_preserves_history(self):
+        original = self.create()[1]["chat"]
+        requested = self.turn(1, "Hủy lịch đang dùng")[1]["chat"]
+        self.assertTrue(requested["cancel_pending"])
+        self.assertEqual(requested["active"], original["active"])
+        self.assertEqual(self.call(path=self.path)[1]["chat"], requested)
+        kept = self.turn(2, "Không hủy lịch")[1]["chat"]
+        self.assertFalse(kept["cancel_pending"])
+        self.assertEqual(kept["active"], original["active"])
+        self.assertEqual(self.turn(3, "Hủy lịch")[0], 200)
+        cancelled = self.turn(4, "Xác nhận hủy lịch")[1]["chat"]
+        self.assertIsNone(cancelled["active"])
+        self.assertFalse(cancelled["cancel_pending"])
+        self.assertEqual(cancelled["options"], [])
+        self.assertEqual(len(cancelled["messages"]), 10)
+        self.assertEqual(self.call(path=self.path)[1]["chat"], cancelled)
+        self.assertIsNone(self.turn(5, "Chọn lịch 1")[1]["chat"]["active"])
+        self.assertIsNotNone(self.turn(6, REQUEST)[1]["chat"]["active"])
+
+    def test_cancelled_sample_does_not_reappear_from_history(self):
+        sample = "Lập lịch ăn ngày 28/11/2026, ngân sách 200k, đi bộ và ăn phở bò."
+        self.assertEqual(self.create(sample)[1]["chat"]["active"]["status"], "lich_hop_le")
+        self.assertEqual(self.turn(1, "Hủy lịch")[0], 200)
+        self.assertEqual(self.turn(2, "Xác nhận hủy lịch")[0], 200)
+        reopened = self.call(path=self.path)[1]["chat"]
+        self.assertIsNone(reopened["active"])
+        self.assertIn("da_huy_lich", reopened["messages"][-1]["content"])
+
     def test_web_defaults_are_visible_and_can_be_changed(self):
         with patch("webapp.has_catalog", return_value=True):
             status, result = self.create("Tạo cho tôi một lịch trình foodtour")

@@ -66,7 +66,11 @@ def latest_sample(messages):
 
 
 def chat_view(chat, trip, messages):
-    active = trip.show() if trip.active is not None or trip.sample_plan is not None else latest_sample(messages)
+    active = None
+    if trip.active is not None or trip.sample_plan is not None:
+        active = trip.show()
+    elif not trip.cancelled:
+        active = latest_sample(messages)
     return {
         "id": chat["id"], "title": chat["title"], "revision": chat["revision"], "messages": messages,
         "active": active,
@@ -75,6 +79,7 @@ def chat_view(chat, trip, messages):
             for index, candidate in enumerate(trip.pending, start=1) if candidate != trip.active
         ],
         "suggestion": trip.suggestion[1] if trip.suggestion else None,
+        "cancel_pending": trip.cancel_pending,
     }
 
 

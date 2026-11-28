@@ -164,6 +164,7 @@ Ca `FT15` minh họa chờ hết mưa mới khởi hành. Ca `FT22` kiểm khả
 | 28/11/2026, sau CP2 | Nối bản web đăng nhập Google vào backend và kho lưu chat của nhóm | Khách cần mở lại cùng lịch và bản đề xuất sau khi đóng tab. |
 | 28/11/2026, sau CP2 | Nối giao diện Hà Nội Ăn Gì? từ nhánh TruongVu vào agent và kho chat chung | Giao diện hiển thị lịch đã kiểm, tọa độ quán khi có và phương án sửa chờ chọn. |
 | 28/11/2026, sau CP2 | Hỗ trợ Claude Sonnet 5.5 trong adapter Anthropic | Chia trường trích xuất thành các nhóm nhỏ để Claude biên dịch được schema JSON. Adapter trả các trường về cấu trúc phẳng mà planner đang dùng. |
+| 28/11/2026, sau CP2 | Hủy lịch có xác nhận và xếp lại các bữa chưa ăn quanh một quán muốn giữ | Khách có thể đổi ý giữa chuyến. Kiểm thử web bao phủ bước hỏi vị trí và giờ, mở lại chat, giữ đúng quán, chọn lịch mới và hủy lịch. |
 
 **Sau CP4 (đến 23:59 Thứ Bảy 28/11)** (sửa theo góp ý — không sửa chuẩn "đạt", câu thử, số bằng chứng, kết quả các lượt đã chạy)
 
