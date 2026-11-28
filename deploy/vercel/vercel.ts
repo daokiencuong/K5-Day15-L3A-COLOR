@@ -1,19 +1,19 @@
-const railwayUrl = process.env.RAILWAY_URL?.trim();
+const apiUrl = process.env.API_URL?.trim();
 
-if (!railwayUrl) {
-  throw new Error("Set RAILWAY_URL to the public Railway HTTPS URL in Vercel Environment Variables.");
+if (!apiUrl) {
+  throw new Error("Set API_URL to the public backend HTTPS URL in Vercel Environment Variables.");
 }
 
-const railway = new URL(railwayUrl);
+const backend = new URL(apiUrl);
 if (
-  railway.protocol !== "https:" ||
-  railway.username ||
-  railway.password ||
-  railway.pathname !== "/" ||
-  railway.search ||
-  railway.hash
+  backend.protocol !== "https:" ||
+  backend.username ||
+  backend.password ||
+  backend.pathname !== "/" ||
+  backend.search ||
+  backend.hash
 ) {
-  throw new Error("RAILWAY_URL must be a public HTTPS origin without a path or credentials.");
+  throw new Error("API_URL must be a public HTTPS origin without a path or credentials.");
 }
 
 export const config = {
@@ -21,6 +21,6 @@ export const config = {
   buildCommand: null,
   outputDirectory: "public",
   rewrites: [
-    { source: "/:path*", destination: `${railway.origin}/:path*` },
+    { source: "/:path*", destination: `${backend.origin}/:path*` },
   ],
 };
