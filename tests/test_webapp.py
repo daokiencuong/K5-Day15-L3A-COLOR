@@ -727,6 +727,43 @@ class WebChatChecks(unittest.TestCase):
         self.assertEqual(result["status"], "thieu_du_lieu")
         self.assertIn("Hà Đông", result["message"])
 
+    def test_dish_search_accepts_multiple_hanoi_areas(self):
+        candidates = [
+            {**self.catalog[0], "name": "Phở Hà Đông mẫu", "address": "1 Đường Mẫu, Hà Đông, Hà Nội"},
+            {**self.catalog[1], "name": "Phở Hoàn Kiếm mẫu", "address": "2 Phố Mẫu, Hoàn Kiếm, Hà Nội"},
+            {**self.catalog[2], "name": "Cơm tấm Yên Hòa mẫu", "address": "3 Phố Mẫu, Phường Yên Hòa, Hà Nội"},
+            {**self.catalog[3], "name": "Bánh mì Khác", "address": "4 Phố Phở Mẫu, Hoàn Kiếm, Hà Nội"},
+        ]
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "places.csv"
+            with path.open("w", encoding="utf-8", newline="") as stream:
+                writer = csv.DictWriter(stream, fieldnames=candidates[0].keys())
+                writer.writeheader()
+                writer.writerows(candidates)
+            with patch.dict("os.environ", {"FOODTOUR_CSV": str(path)}), patch("agent.call_model", side_effect=AssertionError("dish and areas are literal")):
+                chat = self.create("tôi muốn ăn phở ở Hà Đông, Hoàn Kiếm")[1]["chat"]
+                reply = json.loads(chat["messages"][-1]["content"])
+                self.assertEqual(reply["status"], "da_tim_quan")
+                self.assertEqual([venue["name"] for venue in reply["venue_suggestions"]], ["Phở Hà Đông mẫu", "Phở Hoàn Kiếm mẫu"])
+                self.assertEqual(reply["venue_suggestions"][0]["coordinates"],
+                                 [float(candidates[0]["latitude"]), float(candidates[0]["longitude"])])
+                self.assertFalse(reply["can_plan"])
+                chat = self.turn(1, "Lên lịch")[1]["chat"]
+                reply = json.loads(chat["messages"][-1]["content"])
+                self.assertEqual(reply["status"], "can_lam_ro")
+                self.assertIn("Quận Hà Đông, Quận Hoàn Kiếm", reply["message"])
+                self.assertIsNone(chat["active"])
+                chat = self.turn(2, "goi y pho o quan Ha Dong hoac phuong Yen Hoa,Ha Noi")[1]["chat"]
+                reply = json.loads(chat["messages"][-1]["content"])
+                self.assertEqual(reply["status"], "da_tim_quan")
+                self.assertEqual([venue["name"] for venue in reply["venue_suggestions"]], ["Phở Hà Đông mẫu"])
+                self.assertIn("Chưa tìm thấy quán khớp với “pho” ở Phường Yên Hòa", reply["message"])
+                chat = self.turn(3, "Tôi muốn ăn cơm tấm ở phường Yên Hòa")[1]["chat"]
+                reply = json.loads(chat["messages"][-1]["content"])
+                self.assertEqual([venue["name"] for venue in reply["venue_suggestions"]], ["Cơm tấm Yên Hòa mẫu"])
+                chat = self.turn(4, "Viết code tìm phở ở Hà Đông, Hoàn Kiếm")[1]["chat"]
+                self.assertEqual(json.loads(chat["messages"][-1]["content"])["status"], "tu_choi")
+
     def test_insufficient_budget_reports_amount_and_keeps_itinerary_empty(self):
         response = self.create(REQUEST.replace("350.000", "tối đa 100.000"))[1]["chat"]
         result = json.loads(response["messages"][-1]["content"])

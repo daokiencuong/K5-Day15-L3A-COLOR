@@ -93,7 +93,7 @@ def as_venue(row):
             "rating": rating, "review_count": reviews, "ward": ward}
 
 
-def nearby_listings(rows, origin, radius_m, keyword, *, district=None, ward=None, resolve_venue=False, meal_slot=None):
+def nearby_listings(rows, origin, radius_m, keyword, *, district=None, ward=None, resolve_venue=False, meal_slot=None, dish=None):
     listings = []
     for row in rows:
         point = listing_point(row)
@@ -121,6 +121,8 @@ def nearby_listings(rows, origin, radius_m, keyword, *, district=None, ward=None
         if district and not address_district(venue["address"], venue_area_key(district)):
             continue
         if ward and venue["ward"] != hanoi_ward_name(ward):
+            continue
+        if dish and not supports_dish(venue, dish):
             continue
         if meal_slot:
             hours = daily_opening_minutes(venue["row"])

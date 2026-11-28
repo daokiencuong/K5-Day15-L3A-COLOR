@@ -65,4 +65,4 @@ def tim_quan_theo_khu_vuc(keyword="", area=None, origin=None, meal_slot=None):
     if origin:
         return nearby_listings(read_csv(path), origin, 2000, keyword, resolve_venue=not meal_slot, meal_slot=meal_slot)
     scope = {"ward": area} if area and area.startswith("Phường ") else {"district": area}
-    return nearby_listings(read_csv(path), None, None, keyword, meal_slot=meal_slot, **scope)
+    return nearby_listings(read_csv(path), None, None, "", meal_slot=meal_slot, dish=keyword, **scope)

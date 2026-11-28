@@ -74,10 +74,14 @@ OTHER_TASK = re.compile(
     r"bong da hom nay|gia co phieu|dich (?:doan|van ban))\b"
 )
 FOOD_NAME = r"(?:pho|bun|com|banh|mien|hu tieu|lau|chao|xoi|che|oc|nem|mi|thit nuong|do nuong|an (?:thuan )?chay|vegan)"
+DISH_REQUEST = r"(?:(?:(?:toi|minh|em|tao)\s+)?(?:(?:muon|dinh)\s+)?(?:di\s+)?an|tim(?:\s+quan)?|goi y(?:\s+quan)?)\s+"
+AREA_JOIN = r"(?:\s*[,;]\s*(?:(?:va|hoac)\s+)?|\s+(?:va|hoac)\s+)"
+LOCAL_AREA = rf"(?:(?:phuong|quan|huyen|thi xa)\s+)?(?:{LOCALITY_PATTERN})"
 SHORT_FOOD_AREA = re.compile(
-    rf"(?:(?:tim(?: quan)?|muon an|an)\s+)?(?P<food>{FOOD_NAME}(?: [a-z0-9]+)*?)\s+(?:(?:o|tai|quanh)\s+)?"
-    rf"(?P<area>(?:(?:phuong|quan|huyen|thi xa)\s+)?(?:{LOCALITY_PATTERN}))(?:,? ha noi)?"
+    rf"(?:{DISH_REQUEST})?(?P<food>{FOOD_NAME}(?: [a-z0-9]+)*?)\s+(?:(?:o|tai|quanh)\s+)?"
+    rf"(?P<area>{LOCAL_AREA}(?:{AREA_JOIN}(?:(?:o|tai|quanh)\s+)?{LOCAL_AREA})*)(?:(?:\s*,\s*|\s+)ha noi)?"
 )
+DISH_AT_AREA = re.compile(rf"{DISH_REQUEST}(?P<food>(?!(?:o|tai|quanh)\b)[^,;!?]+?)\s+(?:o|tai|quanh)\s+(?P<area>.+)")
 PLAN_COMMAND = re.compile(
     r"(?:(?:hay|minh muon|toi muon) )?(?:len|lap|xep|tao) lich(?: trinh)?(?: an(?: uong)?| foodtour)?(?: (?:cho|giup) (?:minh|toi))?(?: nhe)?"
 )
@@ -279,13 +283,56 @@ def with_trip_defaults(query, request, *, known_budget=None):
     return constraints, notice
 
 
+def venue_line(venue):
+    return venue["name"] + (f" · {venue['address']}" if venue["address"] else "")
+
+
 def catalog_search_reply(result, headline, next_step, *, can_plan=False):
-    options = [
-        venue["name"] + (f" · {venue['address']}" if venue["address"] else "")
-        for venue in result["venues"][:3]
-    ]
+    options = [venue_line(venue) for venue in result["venues"][:3]]
     return {"status": "da_tim_quan", "itinerary": [], "message": "\n".join([headline, *options, next_step]),
             "venue_suggestions": result["venues"][:3], "search_headline": headline, "can_plan": can_plan}
+
+
+def dish_area_request(text):
+    match = DISH_AT_AREA.fullmatch(text) or SHORT_FOOD_AREA.fullmatch(text)
+    if not match:
+        return None, []
+    locations = re.sub(r"(?:\s*,\s*|\s+)(?:(?:tp|thanh pho)\s+)?ha noi$", "", match["area"])
+    parts = re.split(AREA_JOIN, locations)
+    areas = list(dict.fromkeys(hanoi_scope(re.sub(r"^(?:o|tai|quanh)\s+", "", part)) for part in parts))
+    return match, areas if any(areas) else []
+
+
+def search_dish_areas(keyword, areas, trip):
+    venues = {}
+    sections = []
+    first_matching_area = None
+    for area in areas:
+        result = tim_quan_theo_khu_vuc(keyword, area)
+        if result is None:
+            return {"status": "thieu_du_lieu", "itinerary": [], "message": "Danh mục quán hiện chưa sẵn sàng. Bạn thử lại sau nhé."}
+        matches = result["venues"][:3]
+        if matches:
+            first_matching_area = first_matching_area or area
+            venues.update({(venue["name"], tuple(venue["coordinates"])): venue for venue in matches})
+            lines = [venue_line(venue) for venue in matches]
+            sections.append("\n".join([area, *lines] if len(areas) > 1 else lines))
+        else:
+            sections.append(f"Chưa tìm thấy quán khớp với “{keyword}” ở {area}.")
+    if len(areas) == 1:
+        area, = areas
+        trip.discovery_context = {"venue_area": area, "semantic_preference": keyword}
+        next_step = "Bạn có thể nhắn “Lên lịch” để xếp lịch trong khu vực này."
+    else:
+        trip.discovery_context = {"candidate_areas": areas, "semantic_preference": keyword}
+        next_step = f"Nếu muốn xếp lịch, hãy chọn một khu vực, ví dụ “Lên lịch ở {first_matching_area}”."
+    if not venues:
+        return {"status": "thieu_du_lieu", "itinerary": [], "message": "\n".join(sections)}
+    headline = f"Quán khớp với “{keyword}”"
+    if len(areas) == 1:
+        headline += f" ở {areas[0]}"
+    return {"status": "da_tim_quan", "itinerary": [], "search_headline": headline, "venue_suggestions": list(venues.values()),
+            "message": "\n".join([headline, *sections, next_step]), "can_plan": len(areas) == 1}
 
 
 def meal_search_reply(request, trip):
@@ -323,7 +370,8 @@ def short_catalog_request(request, trip):
         if budget_fields := catalog_budget(text):
             text = text[:suffix.start()].rstrip(" ,;")
     budget = budget_fields.get("budget_vnd")
-    short_food = SHORT_FOOD_AREA.fullmatch(text)
+    dish_request, dish_areas = dish_area_request(MEAL_DISH_END.sub("", text))
+    short_food = dish_request if len(dish_areas) == 1 else None
     budget_followup = budget is not None and (not text or bool(re.fullmatch(r"(?:(?:toi|minh|em) )?(?:co|con|chi)", text)))
     if budget_followup and trip.active:
         return trip.revise(budget_fields, request)
@@ -331,16 +379,16 @@ def short_catalog_request(request, trip):
     if len(parts) > 1 and all(SHORT_FOOD_AREA.fullmatch(part) for part in parts):
         return {"status": "can_lam_ro", "itinerary": [],
                 "message": "Bạn muốn tìm quán ở khu vực nào trước? Nếu muốn đi qua cả hai khu vực, hãy cho mình điểm xuất phát và bữa muốn ăn ở từng nơi."}
-    if (match := short_food) and budget is None:
-        area = hanoi_scope(match["area"])
-        keyword = request[match.start("food"):match.end("food")]
-        trip.discovery_context = {"venue_area": area, "semantic_preference": keyword}
-        result = tim_quan_theo_khu_vuc(keyword, area)
-        if not result or not result["total"]:
-            return {"status": "thieu_du_lieu", "itinerary": [],
-                    "message": f"Chưa tìm thấy quán khớp với “{keyword}” ở {area}. Bạn có thể đổi món hoặc chọn khu vực khác."}
-        return catalog_search_reply(result, f"Quán khớp với “{keyword}” ở {area}:",
-                                    "Bạn có thể nhắn “Lên lịch” để xếp lịch trong khu vực này.", can_plan=True)
+    if dish_areas:
+        if None in dish_areas:
+            recognized = ", ".join(area for area in dish_areas if area)
+            return {"status": "can_lam_ro", "itinerary": [],
+                    "message": f"Mình nhận ra {recognized} ở Hà Nội. Bạn cho mình tên phường hoặc quận của khu vực còn lại nhé."}
+        if len(dish_areas) > 1 and budget is not None:
+            return {"status": "can_lam_ro", "itinerary": [],
+                    "message": "Bạn muốn dùng mức chi này cho một bữa hay cho cả ngày? Nếu muốn xếp lịch, hãy cho mình khu vực ưu tiên."}
+        if budget is None:
+            return search_dish_areas(request[dish_request.start("food"):dish_request.end("food")], dish_areas, trip)
 
     located = PLAN_AT_AREA.fullmatch(text)
     planning_place = bool(located and PLAN_COMMAND.fullmatch(located["plan"]))
@@ -412,7 +460,7 @@ def short_catalog_request(request, trip):
         area = hanoi_scope(located["area"] if planning_place else at_place["place"])
     preference = None
     if short_food and budget is not None:
-        area = hanoi_scope(short_food["area"])
+        area = dish_areas[0]
         preference = request[short_food.start("food"):short_food.end("food")]
     if not area and (plan := PLAN_WITH_FOOD_AREA.fullmatch(text)):
         if meal := SHORT_FOOD_AREA.fullmatch(plan["subject"]):
@@ -423,7 +471,13 @@ def short_catalog_request(request, trip):
     if not area and not place_context and not vegetarian and not budget_followup and not PLAN_COMMAND.fullmatch(text):
         return None
     context = trip.discovery_context
-    query = {"venue_area": area} if area else context.copy()
+    if candidates := context.get("candidate_areas"):
+        if not area and not place_context and (PLAN_COMMAND.fullmatch(text) or budget_followup):
+            return {"status": "can_lam_ro", "itinerary": [],
+                    "message": f"Bạn muốn xếp lịch ở khu vực nào trong số {', '.join(candidates)}?"}
+        if area in candidates:
+            preference = preference or context.get("semantic_preference")
+    query = {"venue_area": area} if area else {key: value for key, value in context.items() if key != "candidate_areas"}
     if preference:
         query["semantic_preference"] = preference
     if vegetarian:
