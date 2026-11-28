@@ -5,7 +5,7 @@ import re
 from datetime import datetime, timedelta, timezone
 
 from ai import call_model
-from foodtour import Foodtour, explicit_constraints, normalized
+from foodtour import DATE_LITERAL, MONEY_LITERAL, PER_MEAL_PRICE, Foodtour, explicit_constraints, normalized
 from tools import kiem_lich_trinh, lap_lich_quan_tham_khao, tra_danh_muc, tra_giao_thong, tra_thoi_tiet
 from tracing import note
 from trip import TripSession, guarded, requests_reservation
@@ -45,6 +45,9 @@ CHANGE_SYSTEM = LISTING_SYSTEM + (
     "Không điền thông tin được giữ nguyên hoặc suy đoán bữa người dùng đã ăn."
 )
 TRIP = TripSession(lap_lich_quan_tham_khao)
+HANOI_TIME = timezone(timedelta(hours=7))
+RELATIVE_DAYS = {"hom nay": 0, "ngay mai": 1, "mai": 1, "ngay kia": 2}
+RELATIVE_DAY_PATTERN = r"\b(?:hom nay|ngay mai|mai|ngay kia)\b"
 FOOD_TOPIC = re.compile(
     r"\b(?:food\s*tour|lich an|an uong|di an|(?:lich|xep|lap)\b[^.!?]{0,50}\bbua|"
     r"an\s+(?:chay|sang|trua|toi|ca ngay|du|ba|3)|bua\s+(?:sang|trua|toi|nhe|phu)|"
@@ -100,22 +103,40 @@ def extract_trip_query(system, request):
     # Claude can emit a default radius even for a named ward with no distance in the request.
     if not re.search(r"\b(?:ban kinh|\d+\s*(?:km|m|met)|cay so|ki lo met)\b", text):
         query.pop("radius_m", None)
-    query.update(explicit_constraints(request))
+    literals = explicit_constraints(request)
+    if re.search(DATE_LITERAL, text) and "date" not in literals:
+        query.pop("date", None)
+    query.update(literals)
     return query
+
+
+def hanoi_today():
+    return datetime.now(HANOI_TIME).date()
+
+
+def relative_trip_date(text):
+    days = {RELATIVE_DAYS[match] for match in re.findall(RELATIVE_DAY_PATTERN, text)}
+    if len(days) == 1 and not re.search(DATE_LITERAL, text) and not re.search(r"\b(?:khong|dung)\s+(?:di\s+)?(?:vao\s+)?" + RELATIVE_DAY_PATTERN, text):
+        return (hanoi_today() + timedelta(days=days.pop())).isoformat()
+    return None
 
 
 def with_trip_defaults(query, request):
     text = normalized(request)
     constraints = query.copy()
     notices = []
-    if not re.search(
-        r"\b(?:mai|thu (?:hai|ba|tu|nam|sau|bay)|chu nhat|cuoi tuan|(?:dau|giua|cuoi) thang|"
+    if day := relative_trip_date(text):
+        constraints["date"] = day
+    elif not re.search(
+        r"\b(?:hom nay|mai|thu (?:hai|ba|tu|nam|sau|bay)|chu nhat|cuoi tuan|(?:dau|giua|cuoi) thang|"
+        r"ngay kia|"
         r"ngay nao|hom nao|hom kia|tuan toi|tuan sau|ngay\s+\d|\d{1,2}/\d{1,2}|\d{4}-\d{2}-\d{2})\b", text,
     ):
-        today = datetime.now(timezone(timedelta(hours=7))).date()
+        today = hanoi_today()
         constraints["date"] = today.isoformat()
         notices.append(f"ngày hôm nay ({today:%d/%m/%Y})")
-    if not re.search(r"\b(?:ngan sach|muc chi|\d+\s*(?:k|d|dong|vnd|nghin|trieu)\b|\d+\s*₫)", text):
+    budget_text = PER_MEAL_PRICE.sub("", text)
+    if not re.search(r"\b(?:ngan sach|muc chi|\d+\s*(?:k|d|dong|vnd|nghin|trieu)\b|\d+\s*₫)", budget_text):
         constraints["budget_vnd"] = 500_000
         notices.append("ngân sách ăn uống 500.000 đồng")
     notice = None
@@ -151,9 +172,13 @@ def trip_answer(text, trip, *, use_catalog=False, interactive=False):
             return trip.show()
         # These complete commands have an unambiguous meaning in an active trip.
         literal = normalized(update.strip().rstrip(".?!"))
-        if re.fullmatch(r"(?:ngan sach\s+(?:con\s+|la\s+|toi da\s+)?\d+(?:\.\d{3})*\s*(?:k|dong|vnd|nghin(?:\s+dong)?)|"
-                        r"doi ngay\s+(?:sang\s+)?(?:\d{1,2}/\d{1,2}/\d{4}|\d{4}-\d{2}-\d{2}))", literal):
+        if re.fullmatch(r"ngan sach\s+(?:con\s+|la\s+|toi da\s+)?" + MONEY_LITERAL, literal):
             return trip.revise(explicit_constraints(update), update)
+        if re.fullmatch(r"doi ngay\s+(?:sang\s+)?(?:" + DATE_LITERAL + "|" + RELATIVE_DAY_PATTERN + ")", literal):
+            day = explicit_constraints(update).get("date") or relative_trip_date(literal)
+            if not day:
+                return {"status": "can_lam_ro", "itinerary": [], "message": "Ngày không hợp lệ. Hãy nhập lại theo DD/MM/YYYY."}
+            return trip.revise({"date": day}, update)
         extracted = extract_trip_query(CHANGE_SYSTEM, update)
         if extracted.get("intent") == "outside_scope":
             return outside_scope()

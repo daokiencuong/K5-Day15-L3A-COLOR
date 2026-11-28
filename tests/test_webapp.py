@@ -5,6 +5,7 @@ import json
 import sys
 import threading
 import unittest
+from datetime import date
 from http.client import HTTPConnection
 from http.server import ThreadingHTTPServer
 from pathlib import Path
@@ -181,6 +182,36 @@ class WebChatChecks(unittest.TestCase):
         notice = json.loads(chat["messages"][-1]["content"])["assumption_notice"]
         self.assertNotIn("ngày hôm nay", notice)
         self.assertIn("500.000 đồng", notice)
+
+    def test_relative_date_and_per_meal_cap_keep_separate_defaults(self):
+        extracted = {"date": "2020-01-01", "budget_vnd": 100000, "max_item_price_vnd": 100000}
+        with (patch("webapp.has_catalog", return_value=True), patch("agent.hanoi_today", return_value=date(2026, 12, 31)),
+              patch("agent.call_model", return_value={"text": json.dumps(extracted)})):
+            status, result = self.create("Xếp lịch foodtour ngày mai, mỗi bữa tối đa 100.000 đồng.")
+            self.assertEqual(status, 201, result)
+            chat = result["chat"]
+            self.assertEqual(chat["active"]["trip_date"], "2027-01-01")
+            self.assertEqual(chat["active"]["budget_remaining_vnd"], 500_000)
+            self.assertTrue(all(meal["price_range_vnd"][1] <= 100_000 for meal in chat["active"]["itinerary"]))
+            notice = json.loads(chat["messages"][-1]["content"])["assumption_notice"]
+            self.assertNotIn("ngày hôm nay", notice)
+
+    def test_invalid_date_does_not_discard_pending_option(self):
+        self.assertEqual(self.create()[0], 201)
+        status, proposed = self.turn(1, "Ngân sách 0,3 triệu")
+        self.assertEqual(status, 200, proposed)
+        self.assertEqual(proposed["chat"]["options"][0]["plan"]["budget_remaining_vnd"], 300_000)
+        status, invalid = self.turn(2, "Đổi ngày sang 31/02/2027")
+        self.assertEqual(status, 200, invalid)
+        self.assertEqual(json.loads(invalid["chat"]["messages"][-1]["content"])["status"], "can_lam_ro")
+        self.assertEqual(invalid["chat"]["options"], proposed["chat"]["options"])
+        status, invalid_budget = self.turn(3, "Ngân sách 0 đồng")
+        self.assertEqual(status, 200, invalid_budget)
+        self.assertEqual(json.loads(invalid_budget["chat"]["messages"][-1]["content"])["status"], "can_lam_ro")
+        self.assertEqual(invalid_budget["chat"]["options"], proposed["chat"]["options"])
+        status, chosen = self.turn(4, "Chọn lịch 1")
+        self.assertEqual(status, 200, chosen)
+        self.assertEqual(chosen["chat"]["active"]["budget_remaining_vnd"], 300_000)
 
     def test_turn_response_does_not_read_history_after_commit(self):
         self.assertEqual(self.create()[0], 201)

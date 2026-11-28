@@ -163,7 +163,6 @@ class TripSession:
         return result
 
     def new(self, query, request, *, initial=True):
-        self.pending, self.suggestion = [], None
         if guard := guarded(request):
             return guard
         area, mentions_radius = literal_area(request, venue_area=query.get("venue_area"))
@@ -176,10 +175,10 @@ class TripSession:
         default_start = f"Phường {ward}" if ward else "O"
         origin = query.get("start_point") or query.get("area_center") or default_start
         trip = Trip(query, request, origin, slots)
+        self.pending, self.suggestion = [], None
         return self.propose(trip, initial=initial)
 
     def revise(self, extracted, request):
-        self.pending, self.suggestion = [], None
         if self.active is None:
             return self.show()
         if guard := guarded(request):
@@ -283,6 +282,7 @@ class TripSession:
     def propose(self, trip, initial=False):
         plan = self.run(trip)
         if plan["status"] in {"lich_tham_khao", "da_hoan_tat"}:
+            self.suggestion = None
             main = {key: value for key, value in plan.items() if key != "alternatives"}
             self.pending = [replace(trip, plan=option) for option in (main, *plan.get("alternatives", []))]
             if initial:
@@ -292,6 +292,7 @@ class TripSession:
                     "alternatives": [self.present(option, "de_xuat") for option in self.pending[1:]],
                     "selection_hint": "Nhập Chọn lịch 1 hoặc Chọn lịch 2 nếu phương án 2 được hiển thị."}
         if plan["status"] == "khong_tim_duoc_lich_tham_khao":
+            self.pending, self.suggestion = [], None
             if relaxation := self.find_relaxation(trip):
                 self.suggestion = relaxation
                 candidate, change = relaxation

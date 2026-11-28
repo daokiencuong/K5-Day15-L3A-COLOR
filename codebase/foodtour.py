@@ -39,11 +39,16 @@ def normalized(value):
     return "".join(char for char in value if not unicodedata.combining(char))
 
 
+DATE_LITERAL = r"\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{4})\b"
+MONEY_LITERAL = r"(?<![\w.,+\-])(\d+(?:\.\d{3})*(?:,\d+)?)\s*(nghin(?:\s+dong)?|trieu|k|dong|vnd|d|₫)(?!\w)"
+PER_MEAL_PRICE = re.compile(r"\b(?:moi|tung) (?:mon|bua|suat)\s+(?:(?:toi da|khong qua|duoi|chi toi da|chi muon chi toi da|gia)\s+)?" + MONEY_LITERAL)
+
+
 def explicit_constraints(request):
     """Recover unambiguous literal dates and limits from the request."""
     text = normalized(request)
     result = {}
-    dates = set(re.findall(r"\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{4})\b", text))
+    dates = set(re.findall(DATE_LITERAL, text))
     if len(dates) == 1:
         raw_date = dates.pop()
         try:
@@ -55,19 +60,23 @@ def explicit_constraints(request):
         if re.search(rf"\btranh\b[^,.!?;]{{0,30}}\b{condition}\b", text) and not re.search(r"\bkhong\s+(?:can|muon)\s+tranh\b", text):
             result[key] = True
 
-    money = r"\b(\d+(?:\.\d{3})*)\s*(nghin(?:\s+dong)?|k|dong|vnd)\b"
-
     def vnd(number, unit):
-        return int(number.replace(".", "")) * (1000 if unit.startswith("nghin") or unit == "k" else 1)
+        whole, _, fraction = number.replace(".", "").partition(",")
+        scale = 1_000_000 if unit == "trieu" else 1000 if unit.startswith("nghin") or unit == "k" else 1
+        if len(fraction) > 6:
+            return None
+        extra, remainder = divmod(int(fraction or "0") * scale, 10 ** len(fraction))
+        return int(whole) * scale + extra if remainder == 0 else None
 
-    per_meal = re.search(r"\bmoi (?:mon|bua)[^\d,.;]*" + money, text)
-    if per_meal:
-        result["max_item_price_vnd"] = vnd(*per_meal.groups())
-        text = text[:per_meal.start()] + text[per_meal.end():]
-    amounts = re.findall(money, text)
+    meal_limits = {vnd(*amount) for amount in PER_MEAL_PRICE.findall(text)}
+    if len(meal_limits) == 1 and None not in meal_limits:
+        result["max_item_price_vnd"] = meal_limits.pop()
+    text = PER_MEAL_PRICE.sub("", text)
+    amounts = re.findall(MONEY_LITERAL, text)
     if (len(amounts) == 1 and re.search(r"\b(?:ngan sach|toi da|co|con|trong|voi|muc chi)\b", text)
             and not re.search(r"\b(?:da tra|da chi|da ton|tiet kiem|giam|tang them|cong them)\b", text)):
-        result["budget_vnd"] = vnd(*amounts[0])
+        if (budget := vnd(*amounts[0])) is not None:
+            result["budget_vnd"] = budget
     leg_limits = re.findall(r"\b(?:toi da|khong qua)\s+(\d+)\s*phut\b", text)
     if len(leg_limits) == 1 and re.search(r"\b(?:moi chang|tung chang)\b", text):
         result["max_travel_leg_min"] = int(leg_limits[0])
@@ -303,6 +312,13 @@ class Foodtour:
         if query.get("city", "Hà Nội") != "Hà Nội":
             return no_plan("tu_choi", ["ngoai_ha_noi"])
         required_fields = {"date", "budget_vnd"} - query.keys()
+        if "date" in query:
+            try:
+                date.fromisoformat(query["date"])
+            except (TypeError, ValueError):
+                required_fields.add("date")
+        if "budget_vnd" in query and (type(query["budget_vnd"]) is not int or query["budget_vnd"] <= 0):
+            required_fields.add("budget_vnd")
         for key in ("start_time", "end_time"):
             if key in query:
                 try:
