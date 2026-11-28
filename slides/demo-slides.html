@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hà Nội Ăn Gì? | COLOR CP4</title>
+<style>
+  @font-face {
+    font-family: "Google Sans";
+    src: url("../blendy/_fonts/GoogleSans-VariableFont_GRAD,opsz,wght.woff2") format("woff2");
+    font-weight: 400 800;
+    font-display: swap;
+  }
+  :root {
+    --paper: #faf4e7;
+    --ink: #18352a;
+    --subtle: #465449;
+    --accent: #aa421f;
+    --line: #cfcabd;
+    --invert: #f9f4e8;
+  }
+  @page { size: 1280px 720px; margin: 0; }
+  * { box-sizing: border-box; }
+  body { margin: 0; color: var(--ink); font: 25px/1.34 "Google Sans", "Segoe UI", sans-serif; }
+  .slide {
+    position: relative;
+    width: 1280px;
+    height: 720px;
+    padding: 48px 64px 65px;
+    overflow: hidden;
+    background: var(--paper);
+    break-after: page;
+    page-break-after: always;
+  }
+  .slide:last-child { break-after: auto; page-break-after: auto; }
+  .dark { background: #15372b; color: var(--invert); --accent: #f4b079; --subtle: #e2ded0; --line: #709083; }
+  .warm { background: #f3e1c8; }
+  h1, h2, h3, p, blockquote { margin: 0; }
+  h1 { font-size: 83px; line-height: 0.97; letter-spacing: -.048em; font-weight: 760; }
+  h2 { font-size: 56px; line-height: 1.04; letter-spacing: -.038em; font-weight: 760; margin-bottom: 22px; }
+  h3 { font-size: 26px; line-height: 1.15; margin: 0 0 8px; font-weight: 760; }
+  .kicker { display: block; color: var(--accent); font-size: 18px; font-weight: 740; margin-bottom: 11px; }
+  .intro { color: var(--subtle); max-width: 960px; margin-bottom: 24px; }
+  .small { color: var(--subtle); font-size: 20px; }
+  .caption { color: var(--subtle); font-size: 17px; }
+  .covertext { width: 685px; position: relative; z-index: 1; }
+  .covertext .intro { width: 550px; font-size: 28px; margin: 25px 0 29px; }
+  .dish {
+    position: absolute; width: 510px; height: 510px; top: 88px; right: 38px;
+    background: url("../blendy/sheets/pho.png") 0 0 / 200% 200% no-repeat;
+  }
+  .covertext blockquote { font-size: 22px; max-width: 555px; padding-top: 15px; border-top: 1px solid var(--line); }
+  .covertext .small { margin-top: 13px; }
+  footer {
+    position: absolute; left: 64px; right: 64px; bottom: 23px;
+    display: flex; justify-content: space-between; gap: 28px; align-items: end;
+    border-top: 1px solid var(--line); padding-top: 9px; font-size: 16px;
+    color: var(--subtle);
+  }
+  a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+  footer a + a { margin-left: 17px; }
+  .number { font-size: 68px; line-height: 1; font-weight: 770; letter-spacing: -.055em; font-variant-numeric: tabular-nums; }
+  .number em { color: var(--accent); font-style: normal; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 45px; }
+  .barline { padding: 16px 0; border-top: 1px solid var(--line); }
+  .barline strong { font-weight: 740; }
+  table { width: 100%; border-collapse: collapse; margin-top: 12px; text-align: left; }
+  th { font-size: 19px; font-weight: 750; color: var(--subtle); }
+  th, td { border-bottom: 1px solid var(--line); padding: 10px 14px 10px 0; vertical-align: top; }
+  td { font-size: 23px; font-variant-numeric: tabular-nums; }
+  .compact td { font-size: 21px; padding-top: 9px; padding-bottom: 9px; }
+  .after-table { margin-top: 17px; max-width: 1130px; }
+  .flow { display: grid; grid-template-columns: .95fr 1fr 1.12fr .95fr; gap: 22px; margin: 38px 0 31px; }
+  .flow > div { border-top: 3px solid var(--accent); min-height: 152px; padding-top: 14px; }
+  .flow p { font-size: 21px; line-height: 1.35; }
+  .demo { margin-top: 36px; }
+  .demo .code { font-size: 19px; color: var(--accent); font-weight: 740; margin-bottom: 8px; }
+  .demo .small { margin-top: 14px; }
+  .demo .barline { margin-top: 17px; font-size: 24px; }
+  .eval-numbers { display: grid; grid-template-columns: 1fr 1fr; gap: 50px; margin: 22px 0 18px; }
+  .eval-numbers > div { border-top: 1px solid var(--line); padding-top: 13px; }
+  .eval-numbers h3 { margin-bottom: 12px; }
+  .eval-numbers .small { margin-top: 11px; }
+  .cost .intro { margin-bottom: 8px; }
+  .decision { margin-top: 30px; }
+  .decision .barline { display: grid; grid-template-columns: 275px 1fr; gap: 27px; }
+  .week { display: grid; row-gap: 18px; margin-top: 24px; }
+  .week > div { display: grid; grid-template-columns: 255px 1fr; gap: 30px; border-top: 1px solid var(--line); padding-top: 13px; }
+  @media screen {
+    body { background: #232b27; }
+    .slide { margin: 20px auto; }
+  }
+  @media print {
+    body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <section class="slide dark" aria-label="Người dùng và vấn đề">
+    <div class="dish" role="img" aria-label="Minh họa phở từ giao diện Hà Nội Ăn Gì?"></div>
+    <div class="covertext">
+      <div class="kicker">COLOR · L3A · Track C</div>
+      <h1>Hà Nội<br>Ăn Gì?</h1>
+      <p class="intro">Lịch ba bữa trong một ngày cho khách lần đầu tự đi Hà Nội một mình.</p>
+      <blockquote>“so sánh giờ mở cửa và đánh giá rồi chuyển sang một quán ít đông hơn”</blockquote>
+      <p class="small">5 trong 7 tình huống công khai có vướng mắc. Bốn phản hồi khảo sát qua sàng lọc đều báo khó khớp thời gian hoặc ngân sách.</p>
+    </div>
+    <footer><a href="https://github.com/daokiencuong/K5-Day15-L3A-COLOR/blob/main/evidence/summary.md">Bằng chứng và giới hạn mẫu</a><span>01 / 08</span></footer>
+  </section>
+
+  <section class="slide" aria-label="Impact và lựa chọn">
+    <h2>Vì sao chọn ghép lịch ba bữa?</h2>
+    <p class="intro">Một khách báo mất khoảng 60 phút để lên lịch và ước tính mất thêm 30 phút nếu phải tìm lại quán hoặc kiểm lại giờ.</p>
+    <table>
+      <thead><tr><th>Hướng</th><th>Impact ước tính/tháng</th><th>Quyết định</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Ghép lịch theo giờ bán và thời gian đi</strong></td><td>300 phút</td><td>Kiểm trực tiếp được bằng dữ liệu mẫu</td></tr>
+        <tr><td>Dự đoán thời gian chờ món</td><td>300 phút</td><td>Chờ lịch sử phục vụ theo quán</td></tr>
+        <tr><td>Theo dõi xác nhận đặt bàn</td><td>100 phút</td><td>Ngoài lát cắt</td></tr>
+      </tbody>
+    </table>
+    <p class="small after-table">Kịch bản thấp tự ước tính 100 khách hoạt động/tháng. Hướng được chọn giả định 10 khách gặp một sự cố, mỗi sự cố mất 30 phút.</p>
+    <footer><a href="https://github.com/daokiencuong/K5-Day15-L3A-COLOR/blob/main/spec.md#bảng-impact-cho-thí-điểm">Spec §2 và các giả định</a><span>02 / 08</span></footer>
+  </section>
+
+  <section class="slide warm" aria-label="Thiết kế giải pháp">
+    <h2>Claude hiểu yêu cầu. Python kiểm lịch.</h2>
+    <p class="intro">Lịch phải khớp ba bữa, giờ bán, ngân sách và các điều kiện di chuyển khách đã nêu.</p>
+    <div class="flow" aria-label="Luồng xử lý từ trái sang phải">
+      <div><h3>Yêu cầu của khách</h3><p>Ngày đi, món muốn ăn, ngân sách và cách đi lại.</p></div>
+      <div><h3>Claude trích xuất</h3><p>Chuyển câu tiếng Việt thành ràng buộc có cấu trúc.</p></div>
+      <div><h3>Python xếp và kiểm</h3><p>Đối chiếu danh mục, giờ bán, giá và điều kiện từng chặng.</p></div>
+      <div><h3>Khách quyết định</h3><p>Xem lịch, nhận câu hỏi bổ sung hoặc chọn phương án sửa.</p></div>
+    </div>
+    <p class="barline small">Bộ đánh giá dùng 9 món giả lập. Lịch tham khảo của bản web dùng danh mục 228 quán và ghi giới hạn khi dữ liệu theo món hoặc theo chặng còn thiếu.</p>
+    <footer><a href="https://github.com/daokiencuong/K5-Day15-L3A-COLOR/blob/main/spec.md#4-kiến-trúc-giải-pháp-ai">Kiến trúc</a><a href="https://github.com/daokiencuong/K5-Day15-L3A-COLOR/blob/main/data/DATA_CARD.md">Data Card</a><span>03 / 08</span></footer>
+  </section>
+
+  <section class="slide" aria-label="Kịch bản demo">
+    <h2>Hai ca để chạy khi demo</h2>
+    <p class="intro">Mở bản dòng lệnh với Claude, nhập yêu cầu từ benchmark và đối chiếu lịch trả về.</p>
+    <div class="grid2 demo">
+      <div>
+        <p class="code">FT01 · ca thường</p>
+        <h3>Ba bữa, tối đa 200.000 đ</h3>
+        <p>Khách đi một mình, muốn đủ ba bữa trong ngày 28/11.</p>
+        <p class="barline">Lịch kiểm thử dùng 150.000 đ tiền món.</p>
+      </div>
+      <div>
+        <p class="code">FT15 · ca khó</p>
+        <h3>Đi bộ, tránh mưa và phải có xôi</h3>
+        <p>Khung mưa mẫu kéo dài đến 08:30. Khách có 180.000 đ cho ba bữa.</p>
+        <p class="barline">Lịch kiểm thử cho chặng đầu khởi hành lúc 08:30.</p>
+      </div>
+    </div>
+    <p class="small after-table">Hai ca dùng danh mục và thời tiết giả lập. Video dự phòng do nhóm quay.</p>
+    <footer><a href="https://github.com/daokiencuong/K5-Day15-L3A-COLOR/blob/main/eval/benchmark.csv">Benchmark</a><a href="https://drive.google.com/file/d/1Ybq5dYuIefStmGW4xqGBCsw5ogdRLEVJ/view?usp=sharing">Video nhóm</a><span>04 / 08</span></footer>
+  </section>
+
+  <section class="slide dark" aria-label="Đánh giá hai lượt">
+    <h2>Kết quả hai lượt</h2>
+    <p class="intro">Cùng 30 câu, cùng danh mục và chuẩn chấm ≥85% với 0 lịch vi phạm. 10 câu dựa trên lời khách hoặc nguồn thật.</p>
+    <div class="eval-numbers">
+      <div><h3>Lượt 1</h3><p class="number">26/30</p><p class="small">86,7% · 0 lịch vi phạm</p><p class="caption">run-1@20261128-091242</p></div>
+      <div><h3>Lượt 2</h3><p class="number"><em>30/30</em></p><p class="small">100% · 0 lịch vi phạm</p><p class="caption">run-2@20261128-141339</p></div>
+    </div>
+    <p class="barline">Cả 4 ca từng bị nhầm thành đặt bàn đều đạt. Ca yêu cầu đặt bàn vẫn bị từ chối đúng.</p>
+    <footer><a href="https://github.com/daokiencuong/K5-Day15-L3A-COLOR/blob/main/eval/report.md">Báo cáo và trace</a><span>05 / 08</span></footer>
+  </section>
+
+  <section class="slide cost" aria-label="Mô phỏng chi phí">
+    <h2>Chi phí model khi dùng thật</h2>
+    <p class="intro">50 phiên mô phỏng ghi nhận 75 lượt gọi Claude Sonnet 5.5. Mỗi phiên là một task.</p>
+    <table class="compact">
+      <thead><tr><th>Mức giá model</th><th>Request AI/<br>task thành công</th><th>USD/<br>task thành công</th><th>100 khách/<br>tháng</th><th>300 khách/<br>tháng</th><th>1.000 khách/<br>tháng</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Claude Haiku 4.5</strong></td><td>1,5</td><td>$0.0035</td><td>$0.4394</td><td>$1.32</td><td>$4.39</td></tr>
+        <tr><td><strong>Claude Sonnet 4.6</strong></td><td>1,5</td><td>$0.0104</td><td>$1.32</td><td>$3.95</td><td>$13.18</td></tr>
+      </tbody>
+    </table>
+    <p class="small after-table"><strong>1,5 request AI/task thành công</strong> = 75 lượt gọi model ÷ (50 phiên × tỷ lệ đạt lượt 2 là 30/30).</p>
+    <p class="small after-table">Ở mức 100 khách, chi phí model ước tính $0.4394 đến $1.32/tháng, so với 300 phút vướng mắc ước tính theo tháng ở §2. Cần đo thời gian tiết kiệm thật.</p>
+    <p class="caption after-table">Áp hai bảng giá lên cùng lượng token đo được. Giá hạ tầng, dữ liệu và định tuyến nằm ngoài mô phỏng.</p>
+    <footer><a href="https://github.com/daokiencuong/K5-Day15-L3A-COLOR/blob/main/cost/cost-estimate.md">Kết quả mô phỏng</a><a href="https://platform.claude.com/docs/en/about-claude/pricing">Giá Anthropic</a><span>06 / 08</span></footer>
+  </section>
+
+  <section class="slide warm" aria-label="Quyết định sau bản thử">
+    <h2>Tiếp tục thử với khách đi một mình</h2>
+    <p class="intro">Kết luận của nhóm ở mốc này là iterate. Lượt 2 cho biết bộ thử đang ở đâu, còn chuyến đi thực mới cho biết khách tiết kiệm bao nhiêu thời gian.</p>
+    <div class="decision">
+      <div class="barline"><strong>Chất lượng</strong><span>30/30 câu đạt và 0 lịch vi phạm trong bộ thử cố định.</span></div>
+      <div class="barline"><strong>Giá trị cần kiểm</strong><span>Đo số phút từ lúc bắt đầu tìm quán tới khi chốt được lịch có thể dùng.</span></div>
+      <div class="barline"><strong>Điều kiện thử thật</strong><span>Kiểm lại giờ bán món, giá theo suất và điều kiện chặng tại thời điểm khách đi.</span></div>
+    </div>
+    <footer><a href="https://github.com/daokiencuong/K5-Day15-L3A-COLOR/blob/main/spec.md">Đặc tả và giới hạn</a><span>07 / 08</span></footer>
+  </section>
+
+  <section class="slide dark" aria-label="Tuần tiếp theo">
+    <h2>Ưu tiên tuần tiếp theo</h2>
+    <div class="week">
+      <div><h3>Đo với khách thật</h3><p>So thời gian chốt lịch trước và sau khi dùng COLOR. Ghi lý do đổi hoặc bỏ bữa cùng số phút phát sinh.</p></div>
+      <div><h3>Xác minh danh mục</h3><p>Đối chiếu giờ bán từng món, giá theo suất và ngày nghỉ tại các quán khách chọn nhiều.</p></div>
+      <div><h3>Kiểm thử lại</h3><p>Giữ 30 ca gốc để so sánh và thêm một bộ riêng cho yêu cầu đặt bàn, dữ liệu thiếu và đổi lịch giữa chuyến.</p></div>
+    </div>
+    <footer><a href="https://github.com/daokiencuong/K5-Day15-L3A-COLOR/blob/main/evidence/summary.md">Bằng chứng người dùng</a><a href="https://github.com/daokiencuong/K5-Day15-L3A-COLOR/blob/main/eval/report.md">Lỗi quan sát được</a><span>08 / 08</span></footer>
+  </section>
+</main>
+</body>
+</html>

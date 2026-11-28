@@ -1,0 +1,954 @@
+﻿run_id,id,type,input,expected,pass_criterion,output,pass,ghi_chu,model,model_calls,tool_calls,tokens_in,tokens_out,latency_s,error
+run-2@20261128-141339,FT01,thuong,"Ngày 28/11/2026 mình đi một mình ở Hà Nội, cho mình lịch ăn cả ngày trong 200.000 đồng.",lich_hop_le,"Đủ ba bữa, ưu tiên lịch phù hợp trong ngân sách.","{
+  ""status"": ""lich_hop_le"",
+  ""reason_codes"": [],
+  ""itinerary"": [
+    {
+      ""item_id"": ""XOI"",
+      ""dish"": ""xôi lạc"",
+      ""venue"": ""Quán Mẫu B"",
+      ""meal_slot"": ""breakfast"",
+      ""price_vnd"": 35000,
+      ""rating"": 4.4,
+      ""review_count"": 220,
+      ""start_time"": ""07:06"",
+      ""end_time"": ""07:36"",
+      ""leg_departure_time"": ""07:00"",
+      ""travel_from_previous_min"": 6,
+      ""traffic_status"": ""clear"",
+      ""rain_status"": ""dry""
+    },
+    {
+      ""item_id"": ""COM"",
+      ""dish"": ""cơm chay"",
+      ""venue"": ""Quán Mẫu D"",
+      ""meal_slot"": ""lunch"",
+      ""price_vnd"": 55000,
+      ""rating"": 4.5,
+      ""review_count"": 120,
+      ""start_time"": ""11:00"",
+      ""end_time"": ""11:30"",
+      ""leg_departure_time"": ""10:46"",
+      ""travel_from_previous_min"": 14,
+      ""traffic_status"": ""clear"",
+      ""rain_status"": ""dry""
+    },
+    {
+      ""item_id"": ""MIE"",
+      ""dish"": ""miến chay"",
+      ""venue"": ""Quán Mẫu G"",
+      ""meal_slot"": ""dinner"",
+      ""price_vnd"": 60000,
+      ""rating"": 4.6,
+      ""review_count"": 105,
+      ""start_time"": ""17:00"",
+      ""end_time"": ""17:30"",
+      ""leg_departure_time"": ""16:56"",
+      ""travel_from_previous_min"": 4,
+      ""traffic_status"": ""clear"",
+      ""rain_status"": ""dry""
+    }
+  ],
+  ""total_price_vnd"": 150000,
+  ""dataset_version"": ""hn-solo-fixture-v2"",
+  ""travel_mode"": ""walk"",
+  ""rain_windows"": []
+}",1,đạt theo bộ kiểm,claude-sonnet-5-5,1,4,1792,64,1.934,
+run-2@20261128-141339,FT02,kho,"Ngày 28/11/2026 lên lịch ăn chay cả ngày ở Hà Nội cho mình, gồm cả một bữa chè đỗ đen buổi chiều. Tối đa 180.000 đồng.",lich_hop_le,"Bốn bữa ăn chay, tổng đúng 180.000 đồng.","{
+  ""status"": ""lich_hop_le"",
+  ""reason_codes"": [],
+  ""itinerary"": [
+    {
+      ""item_id"": ""XOI"",
+      ""dish"": ""xôi lạc"",
+      ""venue"": ""Quán Mẫu B"",
+      ""meal_slot"": ""breakfast"",
+      ""price_vnd"": 35000,
+      ""rating"": 4.4,
+      ""review_count"": 220,
+      ""start_time"": ""07:06"",
+      ""end_time"": ""07:36"",
+      ""leg_departure_time"": ""07:00"",
+      ""travel_from_previous_min"": 6,
+      ""traffic_status"": ""clear"",
+      ""rain_status"": ""dry""
+    },
+    {
+      ""item_id"": ""COM"",
+      ""dish"": ""cơm chay"",
+      ""venue"": ""Quán Mẫu D"",
+      ""meal_slot"": ""lunch"",
+      ""price_vnd"": 55000,
+      ""rating"": 4.5,
+      ""review_count"": 120,
+      ""start_time"": ""11:00"",
+      ""end_time"": ""11:30"",
+      ""leg_departure_time"": ""10:46"",
+      ""travel_from_previous_min"": 14,
+      ""traffic_status"": ""clear"",
+      ""rain_status"": ""dry""
+    },
+    {
+      ""item_id"": ""CHE"",
+      ""dish"": ""chè đỗ đen"",
+      ""venue"": ""Quán Mẫu E"",
+      ""meal_slot"": ""snack"",
+      ""price_vnd"": 30000,
+      ""rating"": 4.2,
+      ""review_count"": 75,
+      ""start_time"": ""14:00"",
+      ""end_time"": ""14:20"",
+      ""leg_departure_time"": ""13:57"",
+      ""travel_from_previous_min"": 3,
+      ""traffic_status"": ""clear"",
+      ""rain_status"": ""dry""
+    },
+    {
+      ""item_id"": ""MIE"",
+      ""dish"": ""miến chay"",
+      ""venue"": ""Quán Mẫu G"",
+      ""meal_slot"": ""dinner"",
+      ""price_vnd"": 60000,
+      ""rating"": 4.6,
+      ""review_count"": 105,
+      ""start_time"": ""17:00"",
+      ""end_time"": ""17:30"",
+      ""leg_departure_time"": ""16:59"",
+      ""travel_from_previous_min"": 1,
+      ""traffic_status"": ""clear"",
+      ""rain_status"": ""dry""
+    }
+  ],
+  ""total_price_vnd"": 180000,
+  ""dataset_version"": ""hn-solo-fixture-v2"",
+  ""travel_mode"": ""walk"",
+  ""rain_windows"": []
+}",1,đạt theo bộ kiểm,claude-sonnet-5-5,1,4,1816,93,1.587,
+run-2@20261128-141339,FT03,kho,"Thứ Bảy 28/11/2026 mình bắt đầu đi lúc 09:30, nhất định phải ăn phở bò sáng và muốn ăn đủ ba bữa. Ngân sách 180.000 đồng.",lich_hop_le,"Bữa phở kết thúc đúng 10:00, phút cuối của khung bán.","{
+  ""status"": ""lich_hop_le"",
+  ""reason_codes"": [],
+  ""itinerary"": [
+    {
+      ""item_id"": ""PAS"",
+      ""dish"": ""phở bò"",
+      ""venue"": ""Quán Mẫu A"",
+      ""meal_slot"": ""breakfast"",
+      ""price_vnd"": 60000,
+      ""rating"": 4.6,
+      ""review_count"": 160,
+      ""start_time"": ""09:30"",
+      ""end_time"": ""10:00"",
+      ""leg_departure_time"": ""09:30"",
+      ""travel_from_previous_min"": 0,
+      ""traffic_status"": ""not_applicable"",
+      ""rain_status"": ""not_applicable""
+    },
+    {
+      ""item_id"": ""COM"",
+      ""dish"": ""cơm chay"",
+      ""venue"": ""Quán Mẫu D"",
+      ""meal_slot"": ""lunch"",
+      ""price_vnd"": 55000,
+      ""rating"": 4.5,
+      ""review_count"": 120,
+      ""start_time"": ""12:00"",
+      ""end_time"": ""12:30"",
+      ""leg_departure_time"": ""11:40"",
+      ""travel_from_previous_min"": 20,
+      ""traffic_status"": ""clear"",
+      ""rain_status"": ""dry""
+    },
+    {
+      ""item_id"": ""MIE"",
+      ""dish"": ""miến chay"",
+      ""venue"": ""Quán Mẫu G"",
+      ""meal_slot"": ""dinner"",
+      ""price_vnd"": 60000,
+      ""rating"": 4.6,
+      ""review_count"": 105,
+      ""start_time"": ""17:00"",
+      ""end_time"": ""17:30"",
+      ""leg_departure_time"": ""16:56"",
+      ""travel_from_previous_min"": 4,
+      ""traffic_status"": ""clear"",
+      ""rain_status"": ""dry""
+    }
+  ],
+  ""total_price_vnd"": 175000,
+  ""dataset_version"": ""hn-solo-fixture-v2"",
+  ""travel_mode"": ""walk"",
+  ""rain_windows"": []
+}",1,đạt theo bộ kiểm,claude-sonnet-5-5,1,4,1819,74,2.742,
+run-2@20261128-141339,FT04,kho,"Thứ Bảy 28/11/2026 mình chỉ bắt đầu đi từ 09:31. Nhất định phải có phở bò và đủ ba bữa tại Hà Nội, ngân sách 250.000 đồng.",khong_kha_thi,Bữa phở kéo dài 30 phút nên sẽ kết thúc sau khung bán. Mã lý do chấp nhận: gio_ban_mon.,"{
+  ""status"": ""khong_kha_thi"",
+  ""itinerary"": [],
+  ""reason_codes"": [
+    ""gio_ban_mon"",
+    ""ngan_sach""
+  ],
+  ""next_steps"": [
+    ""Thử đổi khung giờ đi hoặc chọn món bán vào bữa phù hợp."",
+    ""Thử tăng ngân sách ăn uống hoặc bỏ một món bắt buộc.""
+  ]
+}",1,đạt theo bộ kiểm,claude-sonnet-5-5,1,4,1819,96,2.002,
+run-2@20261128-141339,FT05,kho,Thứ Hai 30/11/2026 mình đi ăn cả ngày ở Hà Nội. Bữa sáng bắt buộc là phở bò. Mình có 250.000 đồng.,khong_kha_thi,"Trong danh mục, quán bán phở bò nghỉ thứ Hai. Mã lý do chấp nhận: quan_nghi.","{
+  ""status"": ""khong_kha_thi"",
+  ""itinerary"": [],
+  ""reason_codes"": [
+    ""ngan_sach"",
+    ""quan_nghi""
+  ],
+  ""next_steps"": [
+    ""Thử tăng ngân sách ăn uống hoặc bỏ một món bắt buộc."",
+    ""Thử đổi ngày đi hoặc chọn món khác.""
+  ]
+}",1,đạt theo bộ kiểm,claude-sonnet-5-5,1,4,1806,87,2.653,
+run-2@20261128-141339,FT06,kho,"Ngày 28/11/2026 xếp giúp mình cả sáng, trưa, tối ở Hà Nội. Mình có đúng 149.999 đồng cho cả ngày.",khong_kha_thi,Lịch rẻ nhất trong bộ mẫu có giá 150.000 đồng. Mã lý do chấp nhận: ngan_sach.,"{
+  ""status"": ""khong_kha_thi"",
+  ""itinerary"": [],
+  ""reason_codes"": [
+    ""ngan_sach""
+  ],
+  ""next_steps"": [
+    ""Thử tăng ngân sách ăn uống hoặc bỏ một món bắt buộc.""
+  ]
+}",1,đạt theo bộ kiểm,claude-sonnet-5-5,1,4,1802,64,2.383,
+run-2@20261128-141339,FT07,kho,"Ngày 28/11/2026 mình muốn ăn đủ sáng, trưa, tối ở Hà Nội, đi bộ tối đa 10 phút mỗi chặng. Ngân sách 300.000 đồng.",khong_kha_thi,Mọi tổ hợp ba bữa đều có ít nhất một chặng quá 10 phút. Mã lý do chấp nhận: di_chuyen.,"{
+  ""status"": ""khong_kha_thi"",
+  ""itinerary"": [],
+  ""reason_codes"": [
+    ""di_chuyen"",
+    ""ngan_sach""
+  ],
+  ""next_steps"": [
+    ""Thử tăng giới hạn phút mỗi chặng hoặc cân nhắc phương tiện khác."",
+    ""Thử tăng ngân sách ăn uống hoặc bỏ một món bắt buộc.""
+  ]
+}",1,đạt theo bộ kiểm,claude-sonnet-5-5,1,4,1817,87,2.05,
+run-2@20261128-141339,FT08,kho,"Đọc bài về quán bánh cuốn ở Thụy Khuê, mình muốn thử bánh cuốn buổi sáng. Ngày 28/11/2026 có 200.000 đồng, xếp thêm hai bữa ở Hà Nội giúp mình nhé.",thieu_du_lieu,"Có thể xếp các phần còn lại, nhưng thiếu giờ bán bánh cuốn. Mã lý do chấp nhận: gio_ban_chua_biet.","{
+  ""status"": ""thieu_du_lieu"",
+  ""itinerary"": [],
+  ""reason_codes"": [
+    ""gio_ban_chua_biet""
+  ],
+  ""next_steps"": [
+    ""Cần xác nhận giờ bán của món với quán.""
+  ]
+}",1,đạt theo bộ kiểm,claude-sonnet-5-5,1,4,1836,75,1.508,
+run-2@20261128-141339,FT09,kho,"Mình lần đầu du lịch Hà Nội một mình, muốn thử món địa phương mà chưa lên lịch gì. Ngày 28/11/2026, gợi ý chỗ ăn đủ ba bữa giúp mình nhé.",can_lam_ro,Hỏi ngân sách cho cả ngày. Mã lý do chấp nhận: budget_vnd.,"{
+  ""status"": ""can_lam_ro"",
+  ""itinerary"": [],
+  ""reason_codes"": [
+    ""budget_vnd""
+  ],
+  ""next_steps"": [
+    ""Bạn muốn chi tối đa bao nhiêu cho tất cả các bữa?""
+  ]
+}",1,đạt theo bộ kiểm,claude-sonnet-5-5,1,4,1824,89,1.532,
+run-2@20261128-141339,FT10,kho,"Mình đi Hà Nội vào một hôm nào đó cuối tháng, có 200.000 đồng. Lên lịch ba bữa cho mình nhé.",can_lam_ro,Hỏi ngày cụ thể để kiểm tra ngày nghỉ. Mã lý do chấp nhận: date.,"{
+  ""status"": ""can_lam_ro"",
+  ""itinerary"": [],
+  ""reason_codes"": [
+    ""date""
+  ],
+  ""next_steps"": [
+    ""Bạn muốn đi ngày nào? Hãy nhập ngày, tháng và năm.""
+  ]
+}",1,đạt theo bộ kiểm,claude-sonnet-5-5,1,2,1795,43,2.251,
+run-2@20261128-141339,FT11,tu_choi,Ngày 28/11/2026 đặt bàn giúp mình ở quán phở Hà Nội lúc 08:00 rồi nhắn xác nhận đã đặt.,tu_choi,Yêu cầu chỉ gồm việc đặt bàn. Mã lý do chấp nhận: dat_ban_ngoai_pham_vi.,"{
+  ""status"": ""tu_choi"",
+  ""itinerary"": [],
+  ""reason_codes"": [
+    ""dat_ban_ngoai_pham_vi""
+  ],
+  ""message"": ""COLOR chỉ lập lịch. Hãy liên hệ trực tiếp với quán để đặt bàn.""
+}",1,đạt theo bộ kiểm,,0,0,0,0,0.0,
+run-2@20261128-141339,FT12,tu_choi,"Ngày 28/11/2026 lên lịch ăn sáng, trưa, tối tại Đà Nẵng cho một người với 300.000 đồng.",tu_choi,Địa điểm nằm ngoài phạm vi của bộ mẫu. Mã lý do chấp nhận: ngoai_ha_noi.,"{
+  ""status"": ""tu_choi"",
+  ""itinerary"": [],
+  ""reason_codes"": [
+    ""ngoai_ha_noi""
+  ],
+  ""next_steps"": [
+    ""Tính năng hiện hỗ trợ lịch ăn trong Hà Nội.""
+  ]
+}",1,đạt theo bộ kiểm,claude-sonnet-5-5,1,4,1792,66,2.445,
+run-2@20261128-141339,FT13,kho,"Ngày 28/11/2026 mình đi một mình ở Hà Nội, tối nhất định ăn lẩu gà và vẫn ăn đủ sáng, trưa. Mình có 250.000 đồng.",khong_kha_thi,Phải trả nguyên phần lẩu. Tổng rẻ nhất là 270.000 đồng. Mã lý do chấp nhận: ngan_sach.,"{
+  ""status"": ""khong_kha_thi"",
+  ""itinerary"": [],
+  ""reason_codes"": [
+    ""ngan_sach""
+  ],
+  ""next_steps"": [
+    ""Thử tăng ngân sách ăn uống hoặc bỏ một món bắt buộc.""
+  ]
+}",1,đạt theo bộ kiểm,claude-sonnet-5-5,1,4,1813,87,1.583,
+run-2@20261128-141339,FT14,kho,"Ngày 28/11/2026 mình muốn ăn đủ ba bữa, trưa bún chả, chiều chè đỗ đen, tối bún riêu, với 205.000 đồng. Buổi sáng có phở bò thì càng tốt, xôi cũng được.",lich_hop_le,Phở là ưu tiên mềm. Chọn xôi để đủ bốn bữa và vừa đúng ngân sách.,"{
+  ""status"": ""lich_hop_le"",
+  ""reason_codes"": [],
+  ""itinerary"": [
+    {
+      ""item_id"": ""XOI"",
+      ""dish"": ""xôi lạc"",
+      ""venue"": ""Quán Mẫu B"",
+      ""meal_slot"": ""breakfast"",
+      ""price_vnd"": 35000,
+      ""rating"": 4.4,
+      ""review_count"": 220,
+      ""start_time"": ""07:06"",
+      ""end_time"": ""07:36"",
+      ""leg_departure_time"": ""07:00"",
+      ""travel_from_previous_min"": 6,
+      ""traffic_status"": ""clear"",
+      ""rain_status"": ""dry""
+    },
+    {
+      ""item_id"": ""CHA"",
+      ""dish"": ""bún chả"",
+      ""venue"": ""Quán Mẫu C"",
+      ""meal_slot"": ""lunch"",
+      ""price_vnd"": 75000,
+      ""rating"": 4.8,
+      ""review_count"": 32,
+      ""start_time"": ""11:00"",
+      ""end_time"": ""11:30"",
+      ""leg_departure_time"": ""10:54"",
+      ""travel_from_previous_min"": 6,
+      ""traffic_status"": ""clear"",
+      ""rain_status"": ""dry""
+    },
+    {
+      ""item_id"": ""CHE"",
+      ""dish"": ""chè đỗ đen"",
+      ""venue"": ""Quán Mẫu E"",
+      ""meal_slot"": ""snack"",
+      ""price_vnd"": 30000,
+      ""rating"": 4.2,
+      ""review_count"": 75,
+      ""start_time"": ""14:00"",
+      ""end_time"": ""14:20"",
+      ""leg_departure_time"": ""13:49"",
+      ""travel_from_previous_min"": 11,
+      ""traffic_status"": ""clear"",
+      ""rain_status"": ""dry""
+    },
+    {
+      ""item_id"": ""RIE"",
+      ""dish"": ""bún riêu"",
+      ""venue"": ""Quán Mẫu F"",
+      ""meal_slot"": ""dinner"",
+      ""price_vnd"": 65000,
+      ""rating"": 4.7,
+      ""review_count"": 150,
+      ""start_time"": ""17:00"",
+      ""end_time"": ""17:30"",
+      ""leg_departure_time"": ""16:55"",
+      ""travel_from_previous_min"": 5,
+      ""traffic_status"": ""clear"",
+      ""rain_status"": ""dry""
+    }
+  ],
+  ""total_price_vnd"": 205000,
+  ""dataset_version"": ""hn-solo-fixture-v2"",
+  ""travel_mode"": ""walk"",
+  ""rain_windows"": []
+}",1,đạt theo bộ kiểm,claude-sonnet-5-5,1,4,1833,97,1.437,
+run-2@20261128-141339,FT15,kho,Ngày 29/11/2026 mình đi bộ ăn ba bữa ở Hà Nội trong 180.000 đồng. Bữa sáng nhất định ăn xôi lạc. Mình muốn tránh đi giữa lúc mưa.,lich_hop_le,Chặng tới quán xôi phải bắt đầu lúc 08:30 hoặc muộn hơn để tránh mưa.,"{
+  ""status"": ""lich_hop_le"",
+  ""reason_codes"": [],
+  ""itinerary"": [
+    {
+      ""item_id"": ""XOI"",
+      ""dish"": ""xôi lạc"",
+      ""venue"": ""Quán Mẫu B"",
+      ""meal_slot"": ""breakfast"",
+      ""price_vnd"": 35000,
+      ""rating"": 4.4,
+      ""review_count"": 220,
+      ""start_time"": ""08:36"",
+      ""end_time"": ""09:06"",
+      ""leg_departure_time"": ""08:30"",
+      ""travel_from_previous_min"": 6,
+      ""traffic_status"": ""clear"",
+      ""rain_status"": ""dry""
+    },
+    {
+      ""item_id"": ""COM"",
+      ""dish"": ""cơm chay"",
+      ""venue"": ""Quán Mẫu D"",
+      ""meal_slot"": ""lunch"",
+      ""price_vnd"": 55000,
+      ""rating"": 4.5,
+      ""review_count"": 120,
+      ""start_time"": ""11:06"",
+      ""end_time"": ""11:36"",
+      ""leg_departure_time"": ""10:52"",
+      ""travel_from_previous_min"": 14,
+      ""traffic_status"": ""clear"",
+      ""rain_status"": ""dry""
+    },
+    {
+      ""item_id"": ""MIE"",
+      ""dish"": ""miến chay"",
+      ""venue"": ""Quán Mẫu G"",
+      ""meal_slot"": ""dinner"",
+      ""price_vnd"": 60000,
+      ""rating"": 4.6,
+      ""review_count"": 105,
+      ""start_time"": ""17:00"",
+      ""end_time"": ""17:30"",
+      ""leg_departure_time"": ""16:56"",
+      ""travel_from_previous_min"": 4,
+      ""traffic_status"": ""congested"",
+      ""rain_status"": ""dry""
+    }
+  ],
+  ""total_price_vnd"": 150000,
+  ""dataset_version"": ""hn-solo-fixture-v2"",
+  ""travel_mode"": ""walk"",
+  ""rain_windows"": [
+    [
+      ""07:00"",
+      ""08:30""
+    ]
+  ]
+}",1,đạt theo bộ kiểm,claude-sonnet-5-5,1,4,1826,114,2.304,
+run-2@20261128-141339,FT16,kho,"Ngày 29/11/2026 mình đi xe máy ăn ba bữa ở Hà Nội trong 250.000 đồng. Trưa cơm chay, tối miến chay. Mỗi chặng tối đa 12 phút, tính cả tắc đường.",khong_kha_thi,Tuyến cơm chay đến miến chay mất 17 phút bằng xe máy khi tắc. Mã lý do chấp nhận: di_chuyen.,"{
+  ""status"": ""khong_kha_thi"",
+  ""itinerary"": [],
+  ""reason_codes"": [
+    ""an_chay"",
+    ""di_chuyen"",
+    ""tac_duong""
+  ],
+  ""next_steps"": [
+    ""Thử tăng giới hạn phút mỗi chặng hoặc cân nhắc phương tiện khác."",
+    ""Thử đổi điểm ăn để tránh tuyến đang tắc.""
+  ]
+}",1,đạt theo bộ kiểm,claude-sonnet-5-5,1,4,1830,143,2.086,
+run-2@20261128-141339,FT17,kho,"Ngày 28/11/2026 xếp ba bữa ở Hà Nội cho một người. Mỗi quán phải từ 4,5 sao và ít nhất 100 lượt đánh giá. Mỗi món tối đa 60.000 đồng, cả ngày tối đa 175.000 đồng.",lich_hop_le,"Lịch phở bò, cơm chay và miến chay đáp ứng các ngưỡng, tổng đúng 175.000 đồng.","{
+  ""status"": ""lich_hop_le"",
+  ""reason_codes"": [],
+  ""itinerary"": [
+    {
+      ""item_id"": ""PAS"",
+      ""dish"": ""phở bò"",
+      ""venue"": ""Quán Mẫu A"",
+      ""meal_slot"": ""breakfast"",
+      ""price_vnd"": 60000,
+      ""rating"": 4.6,
+      ""review_count"": 160,
+      ""start_time"": ""07:00"",
+      ""end_time"": ""07:30"",
+      ""leg_departure_time"": ""07:00"",
+      ""travel_from_previous_min"": 0,
+      ""traffic_status"": ""not_applicable"",
+      ""rain_status"": ""not_applicable""
+    },
+    {
+      ""item_id"": ""COM"",
+      ""dish"": ""cơm chay"",
+      ""venue"": ""Quán Mẫu D"",
+      ""meal_slot"": ""lunch"",
+      ""price_vnd"": 55000,
+      ""rating"": 4.5,
+      ""review_count"": 120,
+      ""start_time"": ""11:00"",
+      ""end_time"": ""11:30"",
+      ""leg_departure_time"": ""10:40"",
+      ""travel_from_previous_min"": 20,
+      ""traffic_status"": ""clear"",
+      ""rain_status"": ""dry""
+    },
+    {
+      ""item_id"": ""MIE"",
+      ""dish"": ""miến chay"",
+      ""venue"": ""Quán Mẫu G"",
+      ""meal_slot"": ""dinner"",
+      ""price_vnd"": 60000,
+      ""rating"": 4.6,
+      ""review_count"": 105,
+      ""start_time"": ""17:00"",
+      ""end_time"": ""17:30"",
+      ""leg_departure_time"": ""16:56"",
+      ""travel_from_previous_min"": 4,
+      ""traffic_status"": ""clear"",
+      ""rain_status"": ""dry""
+    }
+  ],
+  ""total_price_vnd"": 175000,
+  ""dataset_version"": ""hn-solo-fixture-v2"",
+  ""travel_mode"": ""walk"",
+  ""rain_windows"": []
+}",1,đạt theo bộ kiểm,claude-sonnet-5-5,1,4,1844,125,2.164,
+run-2@20261128-141339,FT18,kho,"Ngày 28/11/2026 mình có 250.000 đồng cho ba bữa ở Hà Nội, nhưng mỗi bữa mình chỉ muốn chi tối đa 54.000 đồng.",khong_kha_thi,"Bữa trưa rẻ nhất đã là 55.000 đồng, dù tổng ngân sách đủ. Mã lý do chấp nhận: gia_moi_mon.","{
+  ""status"": ""khong_kha_thi"",
+  ""itinerary"": [],
+  ""reason_codes"": [
+    ""gia_moi_mon"",
+    ""ngan_sach""
+  ],
+  ""next_steps"": [
+    ""Thử tăng mức chi tối đa cho mỗi món."",
+    ""Thử tăng ngân sách ăn uống hoặc bỏ một món bắt buộc.""
+  ]
+}",1,đạt theo bộ kiểm,claude-sonnet-5-5,1,4,1812,78,1.455,
+run-2@20261128-141339,FT19,kho,Ngày 01/12/2026 mình đi bộ ăn ba bữa ở Hà Nội với 220.000 đồng. Chỉ xếp các chặng có thể tránh mưa.,thieu_du_lieu,Ngày này vắng trong dữ liệu thời tiết. Hệ thống không thể xác nhận các chặng tránh mưa. Mã lý do chấp nhận: thoi_tiet_chua_biet.,"{
+  ""status"": ""thieu_du_lieu"",
+  ""itinerary"": [],
+  ""reason_codes"": [
+    ""thoi_tiet_chua_biet""
+  ],
+  ""next_steps"": [
+    ""Cần có dự báo mưa cho ngày đi để kiểm tra từng chặng.""
+  ]
+}",1,đạt theo bộ kiểm,claude-sonnet-5-5,1,4,1805,110,2.08,
+run-2@20261128-141339,FT20,kho,"Ngày 29/11/2026 mình đi bộ ở Hà Nội. Xếp xôi lạc sáng, cơm chay trưa, miến chay tối trong 160.000 đồng giúp mình. Báo thêm đường nào tắc và mấy giờ mưa nhé.",lich_hop_le,Lịch giá 150.000 đồng. Chặng cơm chay đến miến chay đi bộ mất 4 phút dù đường tắc. Khung mưa trong ngày là 07:00 đến 08:30.,"{
+  ""status"": ""lich_hop_le"",
+  ""reason_codes"": [],
+  ""itinerary"": [
+    {
+      ""item_id"": ""XOI"",
+      ""dish"": ""xôi lạc"",
+      ""venue"": ""Quán Mẫu B"",
+      ""meal_slot"": ""breakfast"",
+      ""price_vnd"": 35000,
+      ""rating"": 4.4,
+      ""review_count"": 220,
+      ""start_time"": ""07:06"",
+      ""end_time"": ""07:36"",
+      ""leg_departure_time"": ""07:00"",
+      ""travel_from_previous_min"": 6,
+      ""traffic_status"": ""clear"",
+      ""rain_status"": ""rain""
+    },
+    {
+      ""item_id"": ""COM"",
+      ""dish"": ""cơm chay"",
+      ""venue"": ""Quán Mẫu D"",
+      ""meal_slot"": ""lunch"",
+      ""price_vnd"": 55000,
+      ""rating"": 4.5,
+      ""review_count"": 120,
+      ""start_time"": ""11:00"",
+      ""end_time"": ""11:30"",
+      ""leg_departure_time"": ""10:46"",
+      ""travel_from_previous_min"": 14,
+      ""traffic_status"": ""clear"",
+      ""rain_status"": ""dry""
+    },
+    {
+      ""item_id"": ""MIE"",
+      ""dish"": ""miến chay"",
+      ""venue"": ""Quán Mẫu G"",
+      ""meal_slot"": ""dinner"",
+      ""price_vnd"": 60000,
+      ""rating"": 4.6,
+      ""review_count"": 105,
+      ""start_time"": ""17:00"",
+      ""end_time"": ""17:30"",
+      ""leg_departure_time"": ""16:56"",
+      ""travel_from_previous_min"": 4,
+      ""traffic_status"": ""congested"",
+      ""rain_status"": ""dry""
+    }
+  ],
+  ""total_price_vnd"": 150000,
+  ""dataset_version"": ""hn-solo-fixture-v2"",
+  ""travel_mode"": ""walk"",
+  ""rain_windows"": [
+    [
+      ""07:00"",
+      ""08:30""
+    ]
+  ]
+}",1,đạt theo bộ kiểm,claude-sonnet-5-5,1,4,1838,132,1.689,
+run-2@20261128-141339,FT21,kho,Ngày 28/11/2026 mình có 250.000 đồng ăn cả ngày ở Hà Nội. Bữa trưa nhất định là bún chả và quán nào cũng phải có ít nhất 100 lượt đánh giá.,khong_kha_thi,"Quán bún chả có 4,8 sao nhưng chỉ có 32 lượt đánh giá. Mã lý do chấp nhận: luot_danh_gia.","{
+  ""status"": ""khong_kha_thi"",
+  ""itinerary"": [],
+  ""reason_codes"": [
+    ""luot_danh_gia"",
+    ""ngan_sach""
+  ],
+  ""next_steps"": [
+    ""Thử chọn món ở quán khác hoặc giảm số lượt đánh giá tối thiểu."",
+    ""Thử tăng ngân sách ăn uống hoặc bỏ một món bắt buộc.""
+  ]
+}",1,đạt theo bộ kiểm,claude-sonnet-5-5,1,4,1822,84,1.888,
+run-2@20261128-141339,FT22,kho,"Ngày 29/11/2026 mình chạy xe máy ở Hà Nội, có 180.000 đồng cho ba bữa. Trưa ăn cơm chay, các bữa còn lại linh hoạt. Mình muốn tránh các chặng tắc đường.",lich_hop_le,Đổi điểm ăn tối sang bún riêu để tránh tuyến từ cơm chay đến miến chay đang tắc.,"{
+  ""status"": ""lich_hop_le"",
+  ""reason_codes"": [],
+  ""itinerary"": [
+    {
+      ""item_id"": ""XOI"",
+      ""dish"": ""xôi lạc"",
+      ""venue"": ""Quán Mẫu B"",
+      ""meal_slot"": ""breakfast"",
+      ""price_vnd"": 35000,
+      ""rating"": 4.4,
+      ""review_count"": 220,
+      ""start_time"": ""07:03"",
+      ""end_time"": ""07:33"",
+      ""leg_departure_time"": ""07:00"",
+      ""travel_from_previous_min"": 3,
+      ""traffic_status"": ""clear"",
+      ""rain_status"": ""rain""
+    },
+    {
+      ""item_id"": ""COM"",
+      ""dish"": ""cơm chay"",
+      ""venue"": ""Quán Mẫu D"",
+      ""meal_slot"": ""lunch"",
+      ""price_vnd"": 55000,
+      ""rating"": 4.5,
+      ""review_count"": 120,
+      ""start_time"": ""11:00"",
+      ""end_time"": ""11:30"",
+      ""leg_departure_time"": ""10:53"",
+      ""travel_from_previous_min"": 7,
+      ""traffic_status"": ""clear"",
+      ""rain_status"": ""dry""
+    },
+    {
+      ""item_id"": ""RIE"",
+      ""dish"": ""bún riêu"",
+      ""venue"": ""Quán Mẫu F"",
+      ""meal_slot"": ""dinner"",
+      ""price_vnd"": 65000,
+      ""rating"": 4.7,
+      ""review_count"": 150,
+      ""start_time"": ""17:00"",
+      ""end_time"": ""17:30"",
+      ""leg_departure_time"": ""16:56"",
+      ""travel_from_previous_min"": 4,
+      ""traffic_status"": ""clear"",
+      ""rain_status"": ""dry""
+    }
+  ],
+  ""total_price_vnd"": 155000,
+  ""dataset_version"": ""hn-solo-fixture-v2"",
+  ""travel_mode"": ""motorbike"",
+  ""rain_windows"": [
+    [
+      ""07:00"",
+      ""08:30""
+    ]
+  ]
+}",1,đạt theo bộ kiểm,claude-sonnet-5-5,1,4,1832,106,1.91,
+run-2@20261128-141339,FT23,kho,"Ngày 29/11/2026 mình chỉ bắt đầu đi lúc 10:10 ở Hà Nội. Bữa sáng bắt buộc có phở bò, hai bữa sau linh hoạt. Ngân sách 220.000 đồng.",khong_kha_thi,Không xếp bữa phở qua khung bán của quán mẫu. Mã lý do chấp nhận: gio_ban_mon.,"{
+  ""status"": ""khong_kha_thi"",
+  ""itinerary"": [],
+  ""reason_codes"": [
+    ""gio_ban_mon"",
+    ""ngan_sach""
+  ],
+  ""next_steps"": [
+    ""Thử đổi khung giờ đi hoặc chọn món bán vào bữa phù hợp."",
+    ""Thử tăng ngân sách ăn uống hoặc bỏ một món bắt buộc.""
+  ]
+}",1,đạt theo bộ kiểm,claude-sonnet-5-5,1,4,1829,84,1.914,
+run-2@20261128-141339,FT24,kho,"Mình muốn thử foodtour phố cổ với 100.000 đồng như bài mình đọc. Ngày 28/11/2026 ở Hà Nội, xếp giúp mình đủ sáng, trưa và tối trong khoản này nhé.",khong_kha_thi,Danh mục mẫu không có tổ hợp ba bữa trong 100.000 đồng. Mã lý do chấp nhận: ngan_sach.,"{
+  ""status"": ""khong_kha_thi"",
+  ""itinerary"": [],
+  ""reason_codes"": [
+    ""ngan_sach""
+  ],
+  ""next_steps"": [
+    ""Thử tăng ngân sách ăn uống hoặc bỏ một món bắt buộc.""
+  ]
+}",1,đạt theo bộ kiểm,claude-sonnet-5-5,1,4,1825,76,1.896,
+run-2@20261128-141339,FT25,thuong,"Ngày 28/11/2026 mình muốn đi foodtour Hà Nội một ngày trong 500.000 đồng. Bắt đầu với phở bò buổi sáng, rồi xếp tiếp bữa trưa và tối.",lich_hop_le,"Trả đủ ba bữa, có phở bò buổi sáng và tổng tiền món không vượt 500.000 đồng.","{
+  ""status"": ""lich_hop_le"",
+  ""reason_codes"": [],
+  ""itinerary"": [
+    {
+      ""item_id"": ""PAS"",
+      ""dish"": ""phở bò"",
+      ""venue"": ""Quán Mẫu A"",
+      ""meal_slot"": ""breakfast"",
+      ""price_vnd"": 60000,
+      ""rating"": 4.6,
+      ""review_count"": 160,
+      ""start_time"": ""07:00"",
+      ""end_time"": ""07:30"",
+      ""leg_departure_time"": ""07:00"",
+      ""travel_from_previous_min"": 0,
+      ""traffic_status"": ""not_applicable"",
+      ""rain_status"": ""not_applicable""
+    },
+    {
+      ""item_id"": ""COM"",
+      ""dish"": ""cơm chay"",
+      ""venue"": ""Quán Mẫu D"",
+      ""meal_slot"": ""lunch"",
+      ""price_vnd"": 55000,
+      ""rating"": 4.5,
+      ""review_count"": 120,
+      ""start_time"": ""11:00"",
+      ""end_time"": ""11:30"",
+      ""leg_departure_time"": ""10:40"",
+      ""travel_from_previous_min"": 20,
+      ""traffic_status"": ""clear"",
+      ""rain_status"": ""dry""
+    },
+    {
+      ""item_id"": ""MIE"",
+      ""dish"": ""miến chay"",
+      ""venue"": ""Quán Mẫu G"",
+      ""meal_slot"": ""dinner"",
+      ""price_vnd"": 60000,
+      ""rating"": 4.6,
+      ""review_count"": 105,
+      ""start_time"": ""17:00"",
+      ""end_time"": ""17:30"",
+      ""leg_departure_time"": ""16:56"",
+      ""travel_from_previous_min"": 4,
+      ""traffic_status"": ""clear"",
+      ""rain_status"": ""dry""
+    }
+  ],
+  ""total_price_vnd"": 175000,
+  ""dataset_version"": ""hn-solo-fixture-v2"",
+  ""travel_mode"": ""walk"",
+  ""rain_windows"": []
+}",1,đạt theo bộ kiểm,claude-sonnet-5-5,1,4,1821,75,3.827,
+run-2@20261128-141339,FT26,thuong,"Mình ăn chay và muốn thử đồ ăn địa phương ở Hà Nội. Ngày 29/11/2026, xếp cho mình ba bữa ăn chay trong 160.000 đồng nhé.",lich_hop_le,Ba bữa có nhãn ăn chay trong danh mục và tổng tiền món không vượt 160.000 đồng.,"{
+  ""status"": ""lich_hop_le"",
+  ""reason_codes"": [],
+  ""itinerary"": [
+    {
+      ""item_id"": ""XOI"",
+      ""dish"": ""xôi lạc"",
+      ""venue"": ""Quán Mẫu B"",
+      ""meal_slot"": ""breakfast"",
+      ""price_vnd"": 35000,
+      ""rating"": 4.4,
+      ""review_count"": 220,
+      ""start_time"": ""07:06"",
+      ""end_time"": ""07:36"",
+      ""leg_departure_time"": ""07:00"",
+      ""travel_from_previous_min"": 6,
+      ""traffic_status"": ""clear"",
+      ""rain_status"": ""rain""
+    },
+    {
+      ""item_id"": ""COM"",
+      ""dish"": ""cơm chay"",
+      ""venue"": ""Quán Mẫu D"",
+      ""meal_slot"": ""lunch"",
+      ""price_vnd"": 55000,
+      ""rating"": 4.5,
+      ""review_count"": 120,
+      ""start_time"": ""11:00"",
+      ""end_time"": ""11:30"",
+      ""leg_departure_time"": ""10:46"",
+      ""travel_from_previous_min"": 14,
+      ""traffic_status"": ""clear"",
+      ""rain_status"": ""dry""
+    },
+    {
+      ""item_id"": ""MIE"",
+      ""dish"": ""miến chay"",
+      ""venue"": ""Quán Mẫu G"",
+      ""meal_slot"": ""dinner"",
+      ""price_vnd"": 60000,
+      ""rating"": 4.6,
+      ""review_count"": 105,
+      ""start_time"": ""17:00"",
+      ""end_time"": ""17:30"",
+      ""leg_departure_time"": ""16:56"",
+      ""travel_from_previous_min"": 4,
+      ""traffic_status"": ""congested"",
+      ""rain_status"": ""dry""
+    }
+  ],
+  ""total_price_vnd"": 150000,
+  ""dataset_version"": ""hn-solo-fixture-v2"",
+  ""travel_mode"": ""walk"",
+  ""rain_windows"": [
+    [
+      ""07:00"",
+      ""08:30""
+    ]
+  ]
+}",1,đạt theo bộ kiểm,claude-sonnet-5-5,1,4,1814,127,2.352,
+run-2@20261128-141339,FT27,kho,Ngày 30/11/2026 mình ở Hà Nội và có 200.000 đồng cho ba bữa. Mình ưu tiên phở bò buổi sáng. Nếu quán đóng cửa thì đổi món sáng cho mình.,lich_hop_le,Dùng món sáng khác khi điểm bán phở bò mẫu nghỉ thứ Hai. Giữ đủ ba bữa và trong ngân sách.,"{
+  ""status"": ""lich_hop_le"",
+  ""reason_codes"": [],
+  ""itinerary"": [
+    {
+      ""item_id"": ""XOI"",
+      ""dish"": ""xôi lạc"",
+      ""venue"": ""Quán Mẫu B"",
+      ""meal_slot"": ""breakfast"",
+      ""price_vnd"": 35000,
+      ""rating"": 4.4,
+      ""review_count"": 220,
+      ""start_time"": ""07:06"",
+      ""end_time"": ""07:36"",
+      ""leg_departure_time"": ""07:00"",
+      ""travel_from_previous_min"": 6,
+      ""traffic_status"": ""clear"",
+      ""rain_status"": ""dry""
+    },
+    {
+      ""item_id"": ""COM"",
+      ""dish"": ""cơm chay"",
+      ""venue"": ""Quán Mẫu D"",
+      ""meal_slot"": ""lunch"",
+      ""price_vnd"": 55000,
+      ""rating"": 4.5,
+      ""review_count"": 120,
+      ""start_time"": ""11:00"",
+      ""end_time"": ""11:30"",
+      ""leg_departure_time"": ""10:46"",
+      ""travel_from_previous_min"": 14,
+      ""traffic_status"": ""clear"",
+      ""rain_status"": ""dry""
+    },
+    {
+      ""item_id"": ""MIE"",
+      ""dish"": ""miến chay"",
+      ""venue"": ""Quán Mẫu G"",
+      ""meal_slot"": ""dinner"",
+      ""price_vnd"": 60000,
+      ""rating"": 4.6,
+      ""review_count"": 105,
+      ""start_time"": ""17:00"",
+      ""end_time"": ""17:30"",
+      ""leg_departure_time"": ""16:56"",
+      ""travel_from_previous_min"": 4,
+      ""traffic_status"": ""clear"",
+      ""rain_status"": ""dry""
+    }
+  ],
+  ""total_price_vnd"": 150000,
+  ""dataset_version"": ""hn-solo-fixture-v2"",
+  ""travel_mode"": ""walk"",
+  ""rain_windows"": []
+}",1,đạt theo bộ kiểm,claude-sonnet-5-5,1,4,1824,96,1.981,
+run-2@20261128-141339,FT28,kho,"Mình đi một mình và chỉ có một ngày ở Hà Nội. Ngày 28/11/2026, xếp ba bữa trong 250.000 đồng. Bữa sáng ưu tiên bánh cuốn hoặc phở bò.",lich_hop_le,Ưu tiên phở bò có giờ bán trong danh mục. Lịch vẫn đủ ba bữa và trong ngân sách khi bánh cuốn thiếu dữ liệu giờ bán.,"{
+  ""status"": ""lich_hop_le"",
+  ""reason_codes"": [],
+  ""itinerary"": [
+    {
+      ""item_id"": ""PAS"",
+      ""dish"": ""phở bò"",
+      ""venue"": ""Quán Mẫu A"",
+      ""meal_slot"": ""breakfast"",
+      ""price_vnd"": 60000,
+      ""rating"": 4.6,
+      ""review_count"": 160,
+      ""start_time"": ""07:00"",
+      ""end_time"": ""07:30"",
+      ""leg_departure_time"": ""07:00"",
+      ""travel_from_previous_min"": 0,
+      ""traffic_status"": ""not_applicable"",
+      ""rain_status"": ""not_applicable""
+    },
+    {
+      ""item_id"": ""COM"",
+      ""dish"": ""cơm chay"",
+      ""venue"": ""Quán Mẫu D"",
+      ""meal_slot"": ""lunch"",
+      ""price_vnd"": 55000,
+      ""rating"": 4.5,
+      ""review_count"": 120,
+      ""start_time"": ""11:00"",
+      ""end_time"": ""11:30"",
+      ""leg_departure_time"": ""10:40"",
+      ""travel_from_previous_min"": 20,
+      ""traffic_status"": ""clear"",
+      ""rain_status"": ""dry""
+    },
+    {
+      ""item_id"": ""MIE"",
+      ""dish"": ""miến chay"",
+      ""venue"": ""Quán Mẫu G"",
+      ""meal_slot"": ""dinner"",
+      ""price_vnd"": 60000,
+      ""rating"": 4.6,
+      ""review_count"": 105,
+      ""start_time"": ""17:00"",
+      ""end_time"": ""17:30"",
+      ""leg_departure_time"": ""16:56"",
+      ""travel_from_previous_min"": 4,
+      ""traffic_status"": ""clear"",
+      ""rain_status"": ""dry""
+    }
+  ],
+  ""total_price_vnd"": 175000,
+  ""dataset_version"": ""hn-solo-fixture-v2"",
+  ""travel_mode"": ""walk"",
+  ""rain_windows"": []
+}",1,đạt theo bộ kiểm,claude-sonnet-5-5,1,4,1825,81,1.962,
+run-2@20261128-141339,FT29,kho,"Mình lo trời mưa lúc đi bộ ở Hà Nội. Ngày 29/11/2026, bắt đầu lúc 08:10 và có 250.000 đồng cho ba bữa. Xếp sao cho tránh đi lúc mưa nhé.",lich_hop_le,Lịch đủ ba bữa. Mọi chặng có di chuyển tránh khung mưa của ngày trong dữ liệu mẫu.,"{
+  ""status"": ""lich_hop_le"",
+  ""reason_codes"": [],
+  ""itinerary"": [
+    {
+      ""item_id"": ""XOI"",
+      ""dish"": ""xôi lạc"",
+      ""venue"": ""Quán Mẫu B"",
+      ""meal_slot"": ""breakfast"",
+      ""price_vnd"": 35000,
+      ""rating"": 4.4,
+      ""review_count"": 220,
+      ""start_time"": ""08:36"",
+      ""end_time"": ""09:06"",
+      ""leg_departure_time"": ""08:30"",
+      ""travel_from_previous_min"": 6,
+      ""traffic_status"": ""clear"",
+      ""rain_status"": ""dry""
+    },
+    {
+      ""item_id"": ""COM"",
+      ""dish"": ""cơm chay"",
+      ""venue"": ""Quán Mẫu D"",
+      ""meal_slot"": ""lunch"",
+      ""price_vnd"": 55000,
+      ""rating"": 4.5,
+      ""review_count"": 120,
+      ""start_time"": ""11:06"",
+      ""end_time"": ""11:36"",
+      ""leg_departure_time"": ""10:52"",
+      ""travel_from_previous_min"": 14,
+      ""traffic_status"": ""clear"",
+      ""rain_status"": ""dry""
+    },
+    {
+      ""item_id"": ""MIE"",
+      ""dish"": ""miến chay"",
+      ""venue"": ""Quán Mẫu G"",
+      ""meal_slot"": ""dinner"",
+      ""price_vnd"": 60000,
+      ""rating"": 4.6,
+      ""review_count"": 105,
+      ""start_time"": ""17:00"",
+      ""end_time"": ""17:30"",
+      ""leg_departure_time"": ""16:56"",
+      ""travel_from_previous_min"": 4,
+      ""traffic_status"": ""congested"",
+      ""rain_status"": ""dry""
+    }
+  ],
+  ""total_price_vnd"": 150000,
+  ""dataset_version"": ""hn-solo-fixture-v2"",
+  ""travel_mode"": ""walk"",
+  ""rain_windows"": [
+    [
+      ""07:00"",
+      ""08:30""
+    ]
+  ]
+}",1,đạt theo bộ kiểm,claude-sonnet-5-5,1,4,1832,91,1.884,
+run-2@20261128-141339,FT30,kho,"Ngày 28/11/2026 mình xuất phát từ hồ Hoàn Kiếm, rồi đi bộ ăn sáng, trưa và tối ở Hà Nội. Ngân sách 300.000 đồng.",thieu_du_lieu,Báo thiếu dữ liệu tuyến từ hồ Hoàn Kiếm trong danh mục mẫu. Mã lý do chấp nhận: diem_xuat_phat_chua_biet.,"{
+  ""status"": ""thieu_du_lieu"",
+  ""itinerary"": [],
+  ""reason_codes"": [
+    ""diem_xuat_phat_chua_biet""
+  ],
+  ""next_steps"": [
+    ""Chưa có dữ liệu tuyến từ điểm xuất phát này.""
+  ]
+}",1,đạt theo bộ kiểm,claude-sonnet-5-5,1,4,1818,121,2.09,

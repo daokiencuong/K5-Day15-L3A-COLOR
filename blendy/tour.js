@@ -29,6 +29,8 @@ let authGeneration = 0;
 let createAttempt;
 let renderedHistoryChatId = null;
 let renderedHistoryMessages = [];
+let autoLocationRequested = false;
+let locationPending = false;
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -41,6 +43,24 @@ function status(message = "", error = false) {
   ui.tourStatus.textContent = message;
   ui.tourStatus.hidden = !message;
   ui.tourStatus.dataset.error = String(error);
+}
+
+function locateUser() {
+  if (!navigator.geolocation) {
+    status("Trình duyệt chưa hỗ trợ định vị.", true);
+    return;
+  }
+  if (locationPending) return;
+  locationPending = true;
+  navigator.geolocation.getCurrentPosition(({ coords }) => {
+    locationPending = false;
+    mapUI.setLocation([coords.latitude, coords.longitude]);
+    renderActive();
+    updateControls();
+  }, () => {
+    locationPending = false;
+    status("Chưa lấy được vị trí hiện tại. Hãy kiểm tra quyền định vị của trình duyệt.", true);
+  }, { timeout: 8000, maximumAge: 60000 });
 }
 
 function updateControls() {
@@ -141,8 +161,9 @@ function renderStop(meal, number, editable) {
   if (meal.address) body.append(element("div", meal.address, "stop-why"));
   const facts = [meal.start_time + "–" + meal.end_time, prices(meal.price_range_vnd, meal.price_vnd)];
   if (meal.rating != null) facts.push(meal.rating + " sao" + (meal.review_count == null ? "" : " (" + meal.review_count + " lượt)"));
+  const walking = mapUI.getMode() === "walk";
   const duration = meal.walk_estimate_min ?? meal.travel_from_previous_min;
-  if (duration > 0) facts.push("Đi lúc " + meal.leg_departure_time + " · " + duration + " phút");
+  if (walking && duration > 0) facts.push("Đi bộ lúc " + meal.leg_departure_time + " · " + duration + " phút");
   if (meal.traffic_status === "congested") facts.push("Tắc đường");
   if (meal.rain_status === "rain") facts.push("Có mưa");
   body.append(element("div", facts.filter(Boolean).join(" · "), "stop-meta"));
@@ -300,8 +321,10 @@ function renderActive() {
   }
   const price = prices(plan?.total_price_range_vnd, plan?.total_price_vnd);
   if (price) ui.sbStats.append(element("span", "Tiền món " + price, "sb-stat"));
-  if (plan?.total_walk_estimate_min != null) {
+  if (mapUI.getMode() === "walk" && plan?.total_walk_estimate_min != null) {
     ui.sbStats.append(element("span", "Đi bộ khoảng " + plan.total_walk_estimate_min + " phút", "sb-stat"));
+  } else if (mapUI.getMode() === "drive" && mapStops.length) {
+    ui.sbStats.append(element("span", "Thời gian lái xe sẽ được tính trên Google Maps", "sb-stat"));
   }
   ui.sbTitle.textContent = plan ? "Lịch đã lưu" : "Lịch ăn uống";
   let summary = "";
@@ -317,7 +340,6 @@ function renderActive() {
   ui.btnGMap.hidden = !route;
   if (route) ui.btnGMap.href = route;
   const hasPoints = mapStops.some((stop) => mapUI.hasPoint(stop.point));
-  ui.btnLocate.hidden = !hasPoints;
   ui.modeToggle.hidden = !hasPoints;
 }
 
@@ -333,6 +355,10 @@ function showChat(record, { saved = false } = {}) {
   mapStops = (chat?.active?.itinerary ?? []).map((meal, index) => ({
     number: index + 1, label: (index + 1) + ". " + meal.venue, point: meal.coordinates,
   }));
+  if (!autoLocationRequested && mapStops.some((stop) => mapUI.hasPoint(stop.point))) {
+    autoLocationRequested = true;
+    locateUser();
+  }
   setMapMode(Boolean(chat));
   const mapped = mapUI.render(mapStops);
   ui.mapEmpty.hidden = mapped || !chat;
@@ -502,22 +528,6 @@ ui.modeToggle.addEventListener("click", (event) => {
   renderActive();
   updateControls();
 });
-ui.btnLocate.addEventListener("click", () => {
-  if (!navigator.geolocation) {
-    status("Trình duyệt chưa hỗ trợ định vị.", true);
-    return;
-  }
-  const current = authGeneration;
-  navigator.geolocation.getCurrentPosition(({ coords }) => {
-    if (current !== authGeneration) return;
-    mapUI.setLocation([coords.latitude, coords.longitude]);
-    renderActive();
-    updateControls();
-  }, () => {
-    if (current === authGeneration) status("Chưa lấy được vị trí hiện tại.", true);
-  }, { timeout: 8000 });
-});
-
 async function initialize() {
   try {
     const response = await fetch("/api/config");

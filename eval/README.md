@@ -29,7 +29,8 @@ Chuẩn chung giữ theo [spec §7](../spec.md#7-chuẩn-đạt-cp2). Kết qu�
 | Lượt | Run ID | Model | Cấu hình (prompt / công cụ / thay đổi) | Đạt / tổng | % | Đạt chuẩn? |
 |---|---|---|---|---|---|---|
 | 1 | `run-1@20261128-091242` | `claude-sonnet-5-5` | Model thật, danh mục cố định | 26/30 | 86,7% | Đạt, 0 lịch vi phạm |
+| 2 | `run-2@20261128-141339` | `claude-sonnet-5-5` | Code `af84bfc`, xác nhận ý định đặt bàn từ câu gốc, cùng benchmark và danh mục | 30/30 | 100% | Đạt, 0 lịch vi phạm |
 
 ## 6. Lỗi chính
 
-Cả 4 câu trượt đều do model gắn nhầm yêu cầu xếp lịch thành đặt bàn. [Báo cáo, kết quả và trace](report.md).
+Cả 4 câu trượt ở lượt 1 đều do model gắn nhầm yêu cầu xếp lịch thành đặt bàn. Lượt 2 qua cả 4 ca và vẫn từ chối yêu cầu đặt bàn ở FT11. [Báo cáo, kết quả và trace](report.md).
