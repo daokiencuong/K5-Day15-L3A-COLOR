@@ -6,6 +6,7 @@ import unicodedata
 from datetime import datetime, timedelta, timezone
 
 from ai import call_model
+from catalog_csv import average_price
 from foodtour import DATE_LITERAL, MONEY_LITERAL, PER_MEAL_PRICE, Foodtour, explicit_constraints, normalized
 from geo import LOCALITY_PATTERN, hanoi_scope
 from tools import kiem_lich_trinh, lap_lich_quan_tham_khao, tim_quan_theo_khu_vuc, tra_danh_muc, tra_dieu_kien_chang, tra_giao_thong, tra_thoi_tiet
@@ -84,8 +85,11 @@ PLAN_AT_AREA = re.compile(r"(?P<plan>.+? lich(?: trinh)?(?: an(?: uong)?)?)\s+(?
 PLAN_WITH_FOOD_AREA = re.compile(r"(?:len|lap|xep|tao) lich(?: trinh)?(?: an)?\s+(?P<subject>.+)")
 VEGETARIAN_REQUEST = re.compile(r"(?:(?:toi|minh|em) )?(?:chi )?(?:muon )?an (?:thuan )?chay(?: thoi)?")
 EAT_AT_PLACE = re.compile(r"(?:(?:toi|minh|em|tao) )?(?:(?:muon|dinh) )?(?:an|tim quan(?: an)?) (?:o|tai|quanh) (?P<place>.+)")
+BUDGET_CAP = r"(?:toi da|khong qua|khong vuot(?: qua)?|duoi|chi co|con)"
+BUDGET_QUALIFIER = rf"(?:{BUDGET_CAP}|khoang|tam|gan)"
 TRAILING_BUDGET = re.compile(
-    rf"(?:^|[\s,;]+)(?:(?:voi(?: ngan sach)?|ngan sach(?: la)?|toi da|con)\s+)?(?P<amount>{MONEY_LITERAL})$"
+    rf"(?:^|[\s,;]+)(?:voi\s+)?(?:ngan sach\s+)?(?:(?:la|con)\s+)?"
+    rf"(?:(?:{BUDGET_QUALIFIER})\s+)?(?P<amount>{MONEY_LITERAL})$"
 )
 MEAL_DISH_LABELS = {"sang": "breakfast", "trua": "lunch", "chieu": "snack", "nhe": "snack", "phu": "snack", "toi": "dinner"}
 MEAL_DISH_LABEL = re.compile(
@@ -104,8 +108,8 @@ def meal_dish_requests(request):
     for index, marker in enumerate(markers):
         end = markers[index + 1].start() if index + 1 < len(markers) else len(text)
         separator = re.search(
-            rf"[,;.!?\n]|\b(?:voi\s+(?={MONEY_LITERAL})|(?:voi\s+)?ngan sach|moi\s+bua|"
-            r"vao ngay|di bo|bat dau|ket thuc|tranh mua|toi da)\b", text[marker.end():end],
+            rf"[,;.!?\n]|\b(?:voi\s+(?={MONEY_LITERAL}|{BUDGET_QUALIFIER})|(?:voi\s+)?ngan sach|moi\s+bua|"
+            rf"vao ngay|di bo|bat dau|ket thuc|tranh mua|{BUDGET_QUALIFIER}(?=\s+{MONEY_LITERAL}))\b", text[marker.end():end],
         )
         if separator:
             end = marker.end() + separator.start()
@@ -198,6 +202,21 @@ def relative_trip_date(text):
     return None
 
 
+def catalog_budget(request):
+    text = PER_MEAL_PRICE.sub("", normalized(request))
+    if re.search(r"\b(?:da tra|da chi|da ton|tiet kiem|giam them|tang them|cong them)\b", text):
+        return {}
+    amounts = list(re.finditer(MONEY_LITERAL, text))
+    if len(amounts) != 1:
+        return {}
+    amount = amounts[0]
+    budget = explicit_constraints("Ngân sách " + amount[0]).get("budget_vnd")
+    if budget is None:
+        return {}
+    mode = "maximum" if re.search(rf"\b{BUDGET_CAP}\s*$", text[:amount.start()]) else "estimate"
+    return {"budget_vnd": budget, "budget_mode": mode}
+
+
 def with_trip_defaults(query, request, *, known_budget=None):
     text = normalized(request)
     constraints = query.copy()
@@ -217,7 +236,8 @@ def with_trip_defaults(query, request, *, known_budget=None):
         constraints["budget_vnd"] = known_budget
     elif not re.search(r"\b(?:ngan sach|muc chi|\d+\s*(?:k|d|dong|vnd|nghin|trieu)\b|\d+\s*₫)", budget_text):
         constraints["budget_vnd"] = 500_000
-        notices.append("ngân sách ăn uống 500.000 đồng")
+        notices.append("mức chi ăn uống dự kiến 500.000 đồng" if constraints.get("budget_mode") == "estimate"
+                       else "ngân sách ăn uống 500.000 đồng")
     notice = None
     if notices:
         notice = "Mình đang dùng " + " và ".join(notices) + ". Bạn có thể nhắn ‘Đổi ngày sang DD/MM/YYYY’ hoặc ‘Ngân sách 300.000 đồng’ để thay đổi."
@@ -238,14 +258,15 @@ def short_catalog_request(request, trip):
     text = normalized(request).strip(" .!?")
     if OTHER_TASK.search(text):
         return None
-    budget = None
+    budget_fields = {}
     if (suffix := TRAILING_BUDGET.search(text)) and not PER_MEAL_PRICE.search(text):
-        budget = explicit_constraints("Ngân sách " + suffix["amount"]).get("budget_vnd")
-        text = text[:suffix.start()].rstrip(" ,;")
+        if budget_fields := catalog_budget(text):
+            text = text[:suffix.start()].rstrip(" ,;")
+    budget = budget_fields.get("budget_vnd")
     short_food = SHORT_FOOD_AREA.fullmatch(text)
     budget_followup = budget is not None and (not text or bool(re.fullmatch(r"(?:(?:toi|minh|em) )?(?:co|con|chi)", text)))
     if budget_followup and trip.active:
-        return trip.revise({"budget_vnd": budget}, f"Ngân sách {budget} đồng")
+        return trip.revise(budget_fields, request)
     parts = re.split(r"\s*[,;]\s*", text)
     if len(parts) > 1 and all(SHORT_FOOD_AREA.fullmatch(part) for part in parts):
         return {"status": "can_lam_ro", "itinerary": [],
@@ -298,18 +319,25 @@ def short_catalog_request(request, trip):
                         "message": f"Chưa tìm thấy quán trong danh mục quanh “{place}”."}
             if result["exact_match"]:
                 if budget is not None:
+                    def fits(venue):
+                        if prices := venue["price_range_vnd"]:
+                            cost = average_price(prices) if budget_fields["budget_mode"] == "estimate" else prices[-1]
+                            return cost <= budget
+                        return False
                     affordable = [venue for venue in result["venues"]
-                                  if venue["price_range_vnd"] and venue["price_range_vnd"][-1] <= budget]
+                                  if fits(venue)]
                     if not affordable:
                         limit = f"{budget:,}".replace(",", ".")
                         ranges = [venue["price_range_vnd"] for venue in result["venues"]]
-                        all_over = all(price and price[-1] > budget for price in ranges)
+                        all_over = all(ranges)
                         return {"status": "khong_tim_duoc_lich_tham_khao" if all_over else "thieu_du_lieu",
                                 "itinerary": [],
                                 "message": (f"Khoảng giá ghi nhận của quán có thể vượt ngân sách {limit} đồng."
                                             if all_over else f"Chưa có đủ thông tin giá để xác nhận quán phù hợp ngân sách {limit} đồng.")}
-                    return catalog_search_reply({**result, "venues": affordable}, "Quán phù hợp với ngân sách bạn nhập:",
-                                                "Nếu đã có lịch, hãy nhắn bữa và giờ muốn ghé.")
+                    headline = "Quán phù hợp với ngân sách bạn nhập:"
+                    if any(venue["price_range_vnd"][-1] > budget for venue in affordable):
+                        headline = "Khoảng giá của các quán sau có phần phù hợp với mức bạn dự trù:"
+                    return catalog_search_reply({**result, "venues": affordable}, headline, "Nếu đã có lịch, hãy nhắn bữa và giờ muốn ghé.")
                 action = ("Bạn muốn đi chi nhánh nào?" if result["total"] > 1
                           else "Nếu đã có lịch, hãy nhắn bữa và giờ muốn ghé để mình kiểm tra.")
                 return catalog_search_reply(result, "Mình tìm được điểm ăn này trong danh mục:", action)
@@ -341,17 +369,20 @@ def short_catalog_request(request, trip):
     if vegetarian:
         query.update(catalog_diet(text))
     if trip.active:
-        for field in ("date", "budget_vnd"):
-            query[field] = trip.active.query[field]
+        for field in ("date", "budget_vnd", "budget_mode"):
+            if field in trip.active.query:
+                query[field] = trip.active.query[field]
+    else:
+        query.setdefault("budget_mode", "estimate")
     if budget is not None:
-        query["budget_vnd"] = budget
+        query.update(budget_fields)
     notice = None
     if not trip.active:
         query, notice = with_trip_defaults(query, request, known_budget=query.get("budget_vnd"))
     if preference := query.get("semantic_preference"):
         notice = " ".join(part for part in (notice, f"Mình sẽ ưu tiên “{preference}” theo tên và loại quán.") if part)
     if area or place_context or budget is not None:
-        trip.discovery_context = {key: query[key] for key in ("venue_area", "semantic_preference", "area_center", "radius_m", "budget_vnd") if key in query}
+        trip.discovery_context = {key: query[key] for key in ("venue_area", "semantic_preference", "area_center", "radius_m", "budget_vnd", "budget_mode") if key in query}
     if trip.active and trip.active.completed:
         if not (query.get("venue_area") or query.get("area_center") or vegetarian):
             return {"status": "can_lam_ro", "itinerary": [],
@@ -359,7 +390,7 @@ def short_catalog_request(request, trip):
         update = f"Đổi khu vực {query['venue_area']}" if query.get("venue_area") else request
         if budget is not None:
             update += f". Ngân sách còn {budget} đồng."
-        output = trip.revise(query, update)
+        output = trip.revise({key: value for key, value in query.items() if key not in {"budget_vnd", "budget_mode"}} | budget_fields, update)
     else:
         output = trip.new(query, request, initial=trip.active is None)
     return {**output, "assumption_notice": notice} if notice else output
@@ -414,6 +445,7 @@ def trip_answer(text, trip, *, use_catalog=False, interactive=False):
             return trip.show()
         # These complete commands have an unambiguous meaning in an active trip.
         literal = normalized(update.strip().rstrip(".?!"))
+        budget_fields = catalog_budget(update)
         if literal == "phuong an du phong neu mua hoac tac duong":
             return trip.revise({}, update)
         appointments = list(meal_appointments(update))
@@ -424,14 +456,16 @@ def trip_answer(text, trip, *, use_catalog=False, interactive=False):
             rest = (normalized(update)[:start] + " " + normalized(update)[end:]).strip(" .?!")
             if re.fullmatch(r"(?:(?:(?:toi|minh|tao) )?(?:muon )?doi\s*)?(?:luc\s*)?(?:duoc khong|co duoc khong|nhe|nha)?", rest):
                 return trip.revise(explicit_constraints(update), update)
-        if re.fullmatch(r"ngan sach\s+(?:con\s+|la\s+|toi da\s+)?" + MONEY_LITERAL, literal):
-            return trip.revise(explicit_constraints(update), update)
+        if budget_fields and TRAILING_BUDGET.fullmatch(literal):
+            return trip.revise(budget_fields, update)
         if re.fullmatch(r"doi ngay\s+(?:sang\s+)?(?:" + DATE_LITERAL + "|" + RELATIVE_DAY_PATTERN + ")", literal):
             day = explicit_constraints(update).get("date") or relative_trip_date(literal)
             if not day:
                 return {"status": "can_lam_ro", "itinerary": [], "message": "Ngày không hợp lệ. Hãy nhập lại theo DD/MM/YYYY."}
             return trip.revise({"date": day}, update)
         extracted = extract_trip_query(CHANGE_SYSTEM, update)
+        extracted.pop("budget_mode", None)
+        extracted.update(budget_fields)
         apply_meal_dishes(extracted, meal_dishes, other_request)
         if extracted.get("intent") == "outside_scope" and (appointments or DELAY.search(literal) or backup_conditions(literal)):
             return trip.revise(explicit_constraints(update), update)
@@ -445,14 +479,17 @@ def trip_answer(text, trip, *, use_catalog=False, interactive=False):
         local_food = re.search(rf"\b{FOOD_NAME}\b", normalized(request))
         if OTHER_TASK.search(normalized(request)) or not (accepts_food_request(request) or local_food or meal_dishes):
             return outside_scope()
+        budget_fields = catalog_budget(request)
         extracted = extract_trip_query(LISTING_SYSTEM, request)
+        extracted["budget_mode"] = "estimate"
+        extracted.update(budget_fields)
         apply_meal_dishes(extracted, meal_dishes, other_request)
         if extracted.get("intent") == "outside_scope":
             return outside_scope()
         extracted.update(catalog_diet(normalized(request)))
         notice = None
         if interactive:
-            extracted, notice = with_trip_defaults(extracted, request)
+            extracted, notice = with_trip_defaults(extracted, request, known_budget=budget_fields.get("budget_vnd"))
         output = trip.new(extracted, request, initial=not use_catalog or trip.active is None)
         return {**output, "assumption_notice": notice} if notice else output
     return None

@@ -4,6 +4,7 @@ import re
 import unicodedata
 from dataclasses import asdict, dataclass, field, replace
 
+from catalog_csv import average_price
 from foodtour import MEALS, WINDOWS, clock, minutes, normalized
 from geo import hanoi_ward_name, is_ward_scope, literal_area
 
@@ -245,9 +246,13 @@ class TripSession:
         return self.present(self.active, "dang_dung")
 
     def present(self, trip, state):
+        basis = "ngân sách khách nhập"
+        if trip.budget_is_estimate:
+            basis = ("ước tính theo giá trung bình của các bữa đã ăn" if trip.query.get("budget_mode") == "estimate"
+                     else "ước tính theo cận trên của các bữa đã ăn")
         return {**trip.plan, "trip_state": state, "completed_meals": list(trip.completed.values()),
                 "skipped_meals": sorted(trip.skipped), "budget_remaining_vnd": trip.query["budget_vnd"], "trip_date": trip.query["date"],
-                "budget_basis": "ước tính theo cận trên của các bữa đã ăn" if trip.budget_is_estimate else "ngân sách khách nhập"}
+                "budget_basis": basis}
 
     def confirm(self, trip, *, option_number=None):
         appointment = trip.plan.get("appointment")
@@ -348,7 +353,7 @@ class TripSession:
         if extracted.get("date") and extracted["date"] != previous.query["date"]:
             if previous.completed or replan or appointments or delay or backup:
                 return reply("can_lam_ro", "Có thể xếp lại chuyến trong cùng ngày. Hãy mở chat mới để lập lịch ngày khác.")
-            updated = {key: value for key, value in extracted.items() if key in UPDATE_FIELDS | {"date", "budget_vnd", "snack"}}
+            updated = {key: value for key, value in extracted.items() if key in UPDATE_FIELDS | {"date", "budget_vnd", "budget_mode", "snack"}}
             return self.new(previous.query | updated, request, initial=False)
         finished = meal_mentions(text, r"\b(?:da an|an xong|da dung)")
         keep = meal_mentions(text, r"\b(?:giu nguyen|giu lai|giu|khong (?:muon )?doi)")
@@ -413,7 +418,8 @@ class TripSession:
                 self.replan_request = request
             return reply("can_lam_ro", "Bạn đang ở đâu và có thể đi tiếp lúc mấy giờ? Ví dụ: Đang ở Nhà hát Lớn lúc 12:05.")
         self.replan_request = None
-        budget_update = extracted.get("budget_vnd") if re.search(r"\b(?:con|ngan sach)\b", text) else None
+        budget_mode = extracted.get("budget_mode")
+        budget_update = extracted.get("budget_vnd") if budget_mode or re.search(r"\b(?:con|ngan sach)\b", text) else None
         if not (patch or budget_update is not None or keep or skip or restore or change or newly_finished or backup):
             return reply("can_lam_ro", "Bạn muốn đổi bữa nào, đổi sở thích hay thay thời gian hoặc ngân sách?")
 
@@ -429,8 +435,12 @@ class TripSession:
         query = previous.query | patch
         if budget_update is not None:
             query["budget_vnd"] = budget_update
+            if budget_mode:
+                query["budget_mode"] = budget_mode
         elif newly_finished:
-            query["budget_vnd"] -= sum(current[slot]["price_range_vnd"][1] for slot in newly_finished)
+            prices = [current[slot]["price_range_vnd"] for slot in newly_finished]
+            query["budget_vnd"] -= sum(average_price(price) if query.get("budget_mode") == "estimate" else price[1]
+                                       for price in prices)
         slots = tuple(slot for slot in MEALS if slot in previous.slots or slot in restore or slot in (meal_dishes or {}))
         skipped = (previous.skipped | skip) - restore
         if (set(slots) - completed.keys() - skipped) and query["budget_vnd"] <= 0:

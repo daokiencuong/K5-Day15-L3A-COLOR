@@ -711,11 +711,14 @@ class WebChatChecks(unittest.TestCase):
                 unclear = json.loads(self.turn(5, "Tôi muốn ăn ở địa điểm này")[1]["chat"]["messages"][-1]["content"])
                 self.assertEqual(unclear["status"], "can_lam_ro")
                 self.assertIn("tên quán, địa chỉ", unclear["message"])
-                exact_budget = json.loads(self.turn(6, "Tôi muốn ăn ở Cơm tấm mẫu với 50k")[1]["chat"]["messages"][-1]["content"])
+                exact_budget = json.loads(self.turn(6, "Tôi muốn ăn ở Cơm tấm mẫu với tối đa 50k")[1]["chat"]["messages"][-1]["content"])
                 self.assertIn("vượt ngân sách 50.000 đồng", exact_budget["message"])
-                local_budget = json.loads(self.turn(7, "Lên lịch ở Hồ Hoàn Kiếm với ngân sách 100k")[1]["chat"]["messages"][-1]["content"])
+                local_budget = json.loads(self.turn(7, "Lên lịch ở Hồ Hoàn Kiếm với ngân sách tối đa 100k")[1]["chat"]["messages"][-1]["content"])
                 self.assertEqual(local_budget["budget_shortfall"]["limit_vnd"], 100000)
                 self.assertNotIn("500.000", local_budget.get("assumption_notice", ""))
+                flexible = json.loads(self.turn(8, "Tôi muốn ăn ở Cơm tấm mẫu khoảng 55k")[1]["chat"]["messages"][-1]["content"])
+                self.assertEqual(flexible["status"], "da_tim_quan")
+                self.assertEqual(flexible["venue_suggestions"][0]["price_range_vnd"], [25000, 80000])
 
     def test_bare_area_reports_missing_data_instead_of_rejecting_topic(self):
         with patch("webapp.has_catalog", return_value=True), patch("agent.call_model", side_effect=AssertionError("known area is literal")):
@@ -725,7 +728,7 @@ class WebChatChecks(unittest.TestCase):
         self.assertIn("Hà Đông", result["message"])
 
     def test_insufficient_budget_reports_amount_and_keeps_itinerary_empty(self):
-        response = self.create(REQUEST.replace("350.000", "100.000"))[1]["chat"]
+        response = self.create(REQUEST.replace("350.000", "tối đa 100.000"))[1]["chat"]
         result = json.loads(response["messages"][-1]["content"])
         self.assertEqual(result["reason_codes"], ["ngan_sach"])
         self.assertEqual(result["budget_shortfall"], {"limit_vnd": 100000, "minimum_vnd": 240000})
@@ -735,11 +738,39 @@ class WebChatChecks(unittest.TestCase):
 
     def test_budget_only_followup_can_retry_an_unconfirmed_itinerary(self):
         with patch("webapp.has_catalog", return_value=True):
-            response = self.create("Lên lịch 100k")[1]["chat"]
+            response = self.create("Lên lịch khoảng 100k")[1]["chat"]
             result = json.loads(response["messages"][-1]["content"])
-            self.assertEqual(result["budget_shortfall"]["limit_vnd"], 100000)
+            self.assertEqual(result["budget_shortfall"], {"limit_vnd": 100000, "minimum_vnd": 157500})
+            self.assertIn("75.000–240.000 đồng", result["message"])
             response = self.turn(1, "Tôi có 300k")[1]["chat"]
             self.assertEqual(response["active"]["budget_remaining_vnd"], 300000)
+
+    def test_vegetarian_budget_uses_ranges_and_can_switch_to_a_cap(self):
+        categories = ("Quán chay", "Nhà hàng cho người ăn chay", "Nhà hàng món chay")
+        for venue, category in zip(self.catalog[:4], ("Quán chay", *categories)):
+            venue["category"] = category
+        self.catalog[0]["price_range"] = "10.000–120.000 VND"
+        with patch("webapp.has_catalog", return_value=True):
+            chat = self.create("Tôi muốn ăn chay với ngân sách khoảng 160k, mỗi bữa tối đa 80k.")[1]["chat"]
+            plan = chat["active"]
+            self.assertIsNotNone(plan, chat["messages"][-1]["content"])
+            self.assertEqual(plan["total_price_range_vnd"], [75000, 240000])
+            self.assertEqual({meal["category"] for meal in plan["itinerary"]}, set(categories))
+            self.assertTrue(all(meal["price_range_vnd"] == [25000, 80000] for meal in plan["itinerary"]))
+            self.assertIn("160.000 đồng", plan["budget_notice"])
+            chat = self.turn(1, "Tối đa 100k")[1]["chat"]
+            reply = json.loads(chat["messages"][-1]["content"])
+            self.assertEqual(reply["budget_shortfall"]["minimum_vnd"], 240000)
+            self.assertEqual(chat["active"], plan)
+            chat = self.turn(2, "Ngân sách tầm 170k")[1]["chat"]
+            self.assertIn("170.000 đồng", chat["options"][0]["plan"]["budget_notice"])
+            chat = self.turn(3, "Chọn lịch 1")[1]["chat"]
+            self.assertEqual(chat["active"]["total_price_range_vnd"], [75000, 240000])
+            self.assertIn("170.000 đồng", self.call(path=self.path)[1]["chat"]["active"]["budget_notice"])
+            chat = self.turn(4, "Đã ăn sáng, đang ở Nhà hát Lớn lúc 10:45.")[1]["chat"]
+            updated = chat["options"][0]["plan"]
+            self.assertEqual(updated["budget_remaining_vnd"], 117500)
+            self.assertIn("giá trung bình", updated["budget_basis"])
 
     def test_meal_specific_request_uses_catalog_categories_and_keeps_budget(self):
         self.catalog[0].update(name="Quán phở mẫu", category="Phở")
@@ -755,7 +786,7 @@ class WebChatChecks(unittest.TestCase):
                              [("breakfast", "phở", "Quán phở mẫu"), ("lunch", "thịt nướng", "Quán nướng mẫu")])
             self.assertEqual(len(plan["itinerary"]), 3)
             self.assertIn("giờ bán từng món", plan["message"])
-            record = self.turn(1, "Sáng ăn phở trưa ăn thịt nướng với ngân sách 100k")[1]["chat"]
+            record = self.turn(1, "Sáng ăn phở trưa ăn thịt nướng với ngân sách tối đa 100k")[1]["chat"]
             response = json.loads(record["messages"][-1]["content"])
             self.assertEqual(response["budget_shortfall"]["limit_vnd"], 100000)
             self.assertEqual(record["active"], plan)

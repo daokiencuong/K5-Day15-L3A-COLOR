@@ -24,7 +24,10 @@ FIELDS = {"name", "price_range", "category", "address", "latitude", "longitude",
           "google_review_count", "opening_time", "closing_time", "operating_days"}
 SHORTLIST_SIZE = 12
 VEGAN_CATEGORIES = {"thuan chay", "vegan", "nha hang thuan chay", "mon thuan chay"}
-VEGETARIAN_CATEGORIES = VEGAN_CATEGORIES | {"chay", "mon chay", "do chay", "nha hang chay", "quan chay", "vegetarian"}
+VEGETARIAN_CATEGORIES = VEGAN_CATEGORIES | {
+    "chay", "mon chay", "do chay", "nha hang chay", "quan chay", "vegetarian",
+    "nha hang cho nguoi an chay", "nha hang mon chay",
+}
 MEAL_LABELS = {"breakfast": "bữa sáng", "lunch": "bữa trưa", "snack": "bữa nhẹ", "dinner": "bữa tối"}
 
 
@@ -54,6 +57,11 @@ def listing_price(row):
         if 0 < low <= high:
             return [low, high]
     return None
+
+
+def average_price(price_range):
+    low, high = price_range
+    return (low + high + 1) // 2
 
 
 def as_venue(row):
@@ -273,6 +281,10 @@ def supports_dish(venue, dish):
     return any(re.search(r"(?<!\w)" + re.escape(key) + r"(?!\w)", value) for value in (name, category))
 
 
+def money_vnd(amount):
+    return f"{amount:,}".replace(",", ".")
+
+
 def plan_listings(query, rows, request, progress=None):
     progress = progress or {}
     def result(status, message, **fields):
@@ -288,6 +300,10 @@ def plan_listings(query, rows, request, progress=None):
             raise ValueError
     except (KeyError, TypeError, ValueError):
         return result("can_lam_ro", "Cần ngày đi, ngân sách dương và khung giờ hợp lệ.")
+    estimated_budget = query.get("budget_mode") == "estimate"
+    def budget_price(venue):
+        prices = venue["price_range_vnd"]
+        return average_price(prices) if estimated_budget else prices[1]
     if query.get("unmapped_required_items") or query.get("required_items"):
         return result("thieu_du_lieu", "Danh mục quán chưa có thực đơn hoặc giờ bán từng món để xác nhận món bắt buộc.")
     if query.get("avoid_rain") or query.get("avoid_congestion") or query.get("travel_mode", "walk") != "walk":
@@ -418,7 +434,7 @@ def plan_listings(query, rows, request, progress=None):
                               f"Chưa có quán khớp “{dish}” cho {MEAL_LABELS[slot]} theo khu vực, giờ mở cửa và các giới hạn đã chọn. "
                               "Bạn muốn đổi món, khung giờ hay khu vực?",
                               search_area=search_area, reason_codes=["mon_theo_bua_chua_khop"], missing_meal=slot)
-        by_price = sorted(possible, key=lambda v: (v["price_range_vnd"][1], walk_minutes(origin[1], v["point"]), -v["review_count"], v["venue"]))
+        by_price = sorted(possible, key=lambda v: (budget_price(v), walk_minutes(origin[1], v["point"]), -v["review_count"], v["venue"]))
         by_relevance = sorted(possible, key=lambda v: -similarities[document(v)])
         by_distance = sorted(possible, key=lambda v: (walk_minutes(origin[1], v["point"]), v["price_range_vnd"][1]))
         shortlist = {document(venue): venue for venue in by_relevance[:4] + by_distance[:4] + by_price[:SHORTLIST_SIZE]}
@@ -426,18 +442,22 @@ def plan_listings(query, rows, request, progress=None):
 
     best_match = None
     closest = []
-    minimum_over_budget = None
+    cheapest_over_budget = None
     for selection in product(*candidates):
         signature = tuple(venue["venue"] for venue in selection)
         if len(set(signature)) != len(slots):
             continue
+        lower = sum(venue["price_range_vnd"][0] for venue in selection)
         upper = sum(venue["price_range_vnd"][1] for venue in selection)
-        if upper > budget and minimum_over_budget is not None and upper >= minimum_over_budget:
+        total_range = (lower, upper)
+        required_budget = sum(budget_price(venue) for venue in selection) if estimated_budget else upper
+        cost = (required_budget, upper, lower)
+        if required_budget > budget and cheapest_over_budget and cost >= cheapest_over_budget:
             continue
         scheduled = schedule(slots, selection, query, begins, ends, origin[1], destination[1] if destination else None, progress)
         if scheduled:
-            if upper > budget:
-                minimum_over_budget = upper
+            if required_budget > budget:
+                cheapest_over_budget = cost
                 continue
             itinerary, final_walk, arrival = scheduled
             if radius is not None:
@@ -445,25 +465,26 @@ def plan_listings(query, rows, request, progress=None):
                     leg["distance_to_search_area_reference_m"] = round(area_distances[document(venue)], 1)
             relevance_total = sum(similarities[document(venue)] for venue in selection)
             walk = sum(leg["walk_estimate_min"] for leg in itinerary) + final_walk
-            score = (-relevance_total, walk, upper, signature)
-            choice = (score, itinerary, final_walk, arrival)
+            score = (upper > budget, -relevance_total, walk, upper, signature)
+            choice = (score, itinerary, final_walk, arrival, total_range)
             if best_match is None or score < best_match[0]:
                 best_match = choice
             closest.append(choice)
-            closest = sorted(closest, key=lambda option: (option[0][1], option[0][0], option[0][2:]))[:2]
+            closest = sorted(closest, key=lambda option: (option[0][0], option[0][2], option[0][1], option[0][3:]))[:2]
     if best_match is None:
-        if minimum_over_budget is not None:
-            limit = f"{budget:,}".replace(",", ".")
-            needed = f"{minimum_over_budget:,}".replace(",", ".")
+        if cheapest_over_budget:
+            limit = money_vnd(budget)
+            minimum, high, low = cheapest_over_budget
+            low, high = money_vnd(low), money_vnd(high)
+            price = f"{low}–{high} đồng" if low != high else f"khoảng {low} đồng"
             return result("khong_tim_duoc_lich_tham_khao",
-                          f"Ngân sách {limit} đồng chưa đủ. Phương án rẻ nhất tìm được theo các điều kiện còn lại cần dự trù {needed} đồng. Bạn có thể tăng ngân sách hoặc giảm số bữa.",
+                          f"Ngân sách {limit} đồng chưa đủ. Tiền món của phương án rẻ nhất tìm được là {price}. Bạn có thể tăng ngân sách hoặc giảm số bữa.",
                           search_area=search_area, reason_codes=["ngan_sach"],
-                          budget_shortfall={"limit_vnd": budget, "minimum_vnd": minimum_over_budget})
+                          budget_shortfall={"limit_vnd": budget, "minimum_vnd": minimum})
         return result("khong_tim_duoc_lich_tham_khao", "Chưa tìm được lịch thỏa khu vực, giờ và ngân sách đã chọn.", search_area=search_area)
 
     def render(choice, objective):
-        (_, walk, upper, _), itinerary, final_walk, arrival = choice
-        lower = sum(item["price_range_vnd"][0] for item in itinerary)
+        (_, _, walk, upper, _), itinerary, final_walk, arrival, total_range = choice
         end_leg = {"destination": destination[0], "walk_estimate_min": final_walk, "arrival_time_estimate": clock(arrival)} if destination else None
         message = (f"Mình đã xếp lịch ở các quán được phân loại {diet}. Hãy hỏi quán về món cụ thể bạn muốn ăn."
                    if query.get("vegetarian_only") else "Mình đã tìm được lịch ăn phù hợp.")
@@ -472,18 +493,21 @@ def plan_listings(query, rows, request, progress=None):
                 if dish := meal_dishes.get(meal["meal_slot"]):
                     meal["dish"] = dish
             message += " Các món bạn yêu cầu được đối chiếu theo tên hoặc loại quán. Hãy hỏi quán về giờ bán từng món."
+        budget_notice = {}
+        if estimated_budget and upper > budget:
+            budget_notice["budget_notice"] = f"Khoảng giá có phần vượt mức bạn dự trù {money_vnd(budget)} đồng, tùy món và suất bạn chọn."
         return result("lich_tham_khao", message,
-                      itinerary=itinerary, total_price_range_vnd=[lower, upper], total_walk_estimate_min=walk,
+                      itinerary=itinerary, total_price_range_vnd=list(total_range), total_walk_estimate_min=walk,
                       start_point=origin[0], start_coordinates=list(origin[1]), end_leg=end_leg, search_area=search_area,
                       weather_status="unknown", traffic_status="unknown",
-                      embedding_model=MODEL, objective=objective)
+                      embedding_model=MODEL, objective=objective, **budget_notice)
 
     if progress.get("prefer_shorter_walk"):
         return render(closest[0], "it_di_bo")
     primary = render(best_match, "sat_so_thich")
     for option in closest:
-        if option[0][3] != best_match[0][3]:
-            objective = "it_di_bo" if option[0][1] < best_match[0][1] else "phuong_an_khac"
+        if option[0][4] != best_match[0][4]:
+            objective = "it_di_bo" if option[0][2] < best_match[0][2] else "phuong_an_khac"
             primary["alternatives"] = [render(option, objective)]
             break
     return primary
