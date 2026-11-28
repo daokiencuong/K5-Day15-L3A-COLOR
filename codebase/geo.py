@@ -13,6 +13,7 @@ LANDMARKS = {
     "nha hat lon": OPERA, "nha hat lon ha noi": OPERA,
 }
 COORDINATES = re.compile(r"\(?\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*\)?")
+AREA_PREFIX = re.compile(r"^(?:quan|huyen|phuong|xa|thi xa|thi tran) ")
 
 
 def within_catalog_area(point):
@@ -22,6 +23,21 @@ def within_catalog_area(point):
 
 def place_key(text):
     return " ".join(re.findall(r"[a-z0-9]+", normalized(text)))
+
+
+def venue_area_key(name):
+    return AREA_PREFIX.sub("", place_key(name))
+
+
+def address_area(address, area_key):
+    """Return the matching area label from a structured Hanoi address."""
+    parts = [part.strip() for part in (address or "").split(",")]
+    for index, part in enumerate(parts):
+        if re.fullmatch(r"(?:thanh pho |tp )?ha noi(?: \d+)?", place_key(part)):
+            # A detailed address starts with the street. A short address may start with the area itself.
+            areas = parts[1:index] if index > 1 else parts[:index]
+            return next((area for area in areas if venue_area_key(area) == area_key), None)
+    return None
 
 
 def resolve_place(name, listings):
@@ -60,6 +76,14 @@ def literal_area(request):
         center = re.search(r"\b(?:quanh|tam la|tinh tu)\s+(.+?)" + boundary, text[radius.end():])
         if center:
             fields["area_center"] = center[1].strip()
+    area_boundary = r"(?=\s*(?:[,;.!?]|\s+(?:ngay|vao ngay|voi|ngan sach|di bo|xuat phat|uu tien|thoi)\b|$))"
+    area = re.search(r"\bkhu vuc\s+(?:(?:sang|thanh)\s+)?(.+?)" + area_boundary, text)
+    if area and not re.search(
+        r"\b(?:quanh|tu|den|xuat phat|dang o|dang tai)(?:\s+(?:o|tai|trong))?\s*$", text[:area.start()]
+    ):
+        name = area[1].strip()
+        if venue_area_key(name) not in {"", "ha noi", "thanh pho ha noi"}:
+            fields["venue_area"] = name
     return fields, mentions_radius
 
 

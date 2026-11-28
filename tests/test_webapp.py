@@ -45,10 +45,10 @@ class WebChatChecks(unittest.TestCase):
             return self.request_supabase(store.access_token, path, data, options)
 
         self.patch(patch.object(ChatStore, "request", new=supabase_request))
-        catalog = rows()
+        self.catalog = rows()
 
         def planner(query, request, progress):
-            return plan_listings(query, catalog, request, progress)
+            return plan_listings(query, self.catalog, request, progress)
 
         project = ChatStore(PROJECT_URL, PUBLIC_KEY)
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(project, answer, planner))
@@ -150,6 +150,37 @@ class WebChatChecks(unittest.TestCase):
         self.assertEqual(self.turn(1, "Đổi bữa trưa", "token-b")[0], 404)
         self.assertEqual(self.call(token="expired")[0], 401)
         self.assertEqual(self.call(token=None)[0], 401)
+
+    def test_venue_area_filters_all_options_and_survives_reopening(self):
+        for venue in self.catalog[:4]:
+            venue["address"] += ", Cầu Giấy, Hà Nội"
+        for venue in self.catalog[4:]:
+            venue["address"] = "2 P. Cầu Giấy, Láng, Hà Nội"
+
+        request = "Quán thật: Lên lịch ăn ba bữa khu vực Cầu Giấy, ngày 28/11/2026, ngân sách 350.000 đồng."
+        status, result = self.create(request)
+        self.assertEqual(status, 201, result)
+        original = result["chat"]
+        self.assertEqual(original["active"]["search_area"]["venue_area"], "Cầu Giấy")
+        self.assertTrue(original["options"])
+        self.assertEqual(self.call(path=self.path)[1]["chat"], original)
+
+        status, result = self.turn(1, "Đổi bữa trưa")
+        self.assertEqual(status, 200, result)
+        self.assertTrue(result["chat"]["options"])
+        plans = [original["active"], *(option["plan"] for option in original["options"] + result["chat"]["options"])]
+        for plan in plans:
+            with self.subTest(plan=plan["objective"]):
+                self.assertEqual(len(plan["itinerary"]), 3)
+                self.assertTrue(all(leg["address"].endswith(", Cầu Giấy, Hà Nội") for leg in plan["itinerary"]))
+
+    def test_unknown_venue_area_reports_missing_data(self):
+        status, result = self.create("Quán thật: Lên lịch ăn ba bữa khu vực Cầu Giấy, ngày 28/11/2026, ngân sách 350.000 đồng.")
+        self.assertEqual(status, 201, result)
+        self.assertIsNone(result["chat"]["active"])
+        response = json.loads(result["chat"]["messages"][-1]["content"])
+        self.assertEqual(response["status"], "thieu_du_lieu")
+        self.assertEqual(response["itinerary"], [])
 
     def test_creation_retry_and_sample_plan_persistence(self):
         sample = "Lập lịch ăn ngày 28/11/2026, ngân sách 200k, đi bộ và ăn phở bò."

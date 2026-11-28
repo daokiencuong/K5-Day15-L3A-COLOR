@@ -82,16 +82,16 @@ body.map-mode .prompt-wrap{left:24px;transform:none;bottom:24px;width:min(600px,
 .leaflet-container{background:#0C0C0C}
 
 /* ===== tour app / map mode ===== */
-#tourApp{position:fixed;inset:0;z-index:20;opacity:0;visibility:hidden;transition:opacity .45s ease,visibility 0s linear .45s}
+#tourApp{--sidebar-width:408px;--sidebar-gap:16px;position:fixed;inset:0;z-index:20;opacity:0;visibility:hidden;transition:opacity .45s ease,visibility 0s linear .45s}
 body.map-mode #tourApp{opacity:1;visibility:visible;transition:opacity .45s ease}
 body.map-mode .stage,body.map-mode .ui .header,body.map-mode .ui .arrow,body.map-mode .ui .shop,body.map-mode .ui .tour-meta{opacity:0;pointer-events:none;transition:opacity .4s}
 body.map-mode .stage{transform:scale(1.05)}
-#map{position:absolute;inset:0;background:#0C0C0C}
+#map{position:absolute;inset:0 calc(var(--sidebar-width) + var(--sidebar-gap)) 0 0;background:#0C0C0C}
 .map-back{position:absolute;top:18px;left:18px;width:42px;height:42px;border-radius:999px;border:1px solid rgba(255,255,255,.16);background:rgba(12,12,12,.8);color:#fff;font-size:16px;cursor:pointer;z-index:1001;display:grid;place-items:center;backdrop-filter:blur(10px)}
 .map-back:hover{background:rgba(255,255,255,.12)}
 
 /* ===== sidebar ===== */
-.sidebar{position:absolute;top:16px;right:16px;bottom:16px;width:min(408px,92vw);background:rgba(10,10,12,.94);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.09);border-radius:24px;display:flex;flex-direction:column;overflow:hidden;transform:translateX(120%);transition:transform .5s cubic-bezier(.22,.8,.3,1);z-index:1002}
+.sidebar{position:absolute;top:16px;right:var(--sidebar-gap);bottom:16px;width:min(var(--sidebar-width),92vw);background:rgba(10,10,12,.94);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.09);border-radius:24px;display:flex;flex-direction:column;overflow:hidden;transform:translateX(120%);transition:transform .5s cubic-bezier(.22,.8,.3,1);z-index:1002}
 body.map-mode .sidebar{transform:translateX(0);transition-delay:.12s}
 .sb-handle{display:none}
 .sb-head{padding:22px 22px 14px;border-bottom:1px solid rgba(255,255,255,.08)}
@@ -158,8 +158,10 @@ body.map-mode .prompt-wrap{bottom:calc(var(--n)*30)}
 
 /* ===== mobile: sidebar becomes bottom sheet ===== */
 @media (max-width:820px){
-.sidebar{top:auto;left:0;right:0;bottom:0;width:auto;height:auto;max-height:72vh;border-radius:22px 22px 0 0;transform:translateY(calc(100% - 88px));transition:transform .45s cubic-bezier(.22,.8,.3,1);padding-bottom:0}
-body.map-mode .sidebar{transform:translateY(calc(100% - 88px))}
+#tourApp{--sidebar-bottom:82px;--sidebar-collapsed-height:88px}
+#map{inset:0 0 calc(var(--sidebar-bottom) + var(--sidebar-collapsed-height))}
+.sidebar{top:auto;left:0;right:0;bottom:var(--sidebar-bottom);width:auto;height:auto;max-height:calc(100dvh - 145px);border-radius:22px 22px 0 0;transform:translateY(calc(100% - var(--sidebar-collapsed-height)));transition:transform .45s cubic-bezier(.22,.8,.3,1);padding-bottom:0}
+body.map-mode .sidebar{transform:translateY(calc(100% - var(--sidebar-collapsed-height)))}
 body.map-mode .sidebar.open{transform:translateY(0)}
 .sb-handle{display:grid;place-items:center;padding:10px 0 4px;cursor:pointer}
 .sb-handle span{width:44px;height:4px;border-radius:4px;background:rgba(255,255,255,.3)}
@@ -206,7 +208,6 @@ body.map-mode .tour-account{right:436px}
 @media (max-width:820px){
   .tour-account,body.map-mode .tour-account{right:12px;top:12px;gap:5px}
   .tour-account button{padding:7px 9px;font-size:11px}
-  .sidebar{bottom:82px;max-height:calc(100dvh - 145px)}
   .map-empty{top:22%;left:16px}
 }
 

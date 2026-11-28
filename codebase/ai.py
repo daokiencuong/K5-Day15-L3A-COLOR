@@ -40,18 +40,37 @@ def load_env(path=os.path.join(ROOT, ".env")):
 load_env()
 ANTHROPIC_MODEL = "claude-haiku-4-5-20251001"
 ANTHROPIC_MESSAGES = "https://api.anthropic.com/v1/messages"
+EXTRACTION_FIELDS = {
+    "visit": {
+        **{key: {"type": "string"} for key in ("date", "start_time", "end_time", "start_point", "end_point", "area_center", "city")},
+        "venue_area": {"type": "string"},
+        "radius_m": {"type": "integer"},
+    },
+    "food": {
+        "semantic_preference": {"type": "string"},
+        **{key: {"type": "array", "items": {"type": "string"}} for key in ("required_items", "preferred_items", "unmapped_required_items")},
+        "vegetarian_only": {"type": "boolean"},
+        "snack": {"type": "string", "enum": ["required", "optional"]},
+    },
+    "limits": {
+        **{key: {"type": "integer"} for key in ("budget_vnd", "max_travel_leg_min", "min_review_count", "max_item_price_vnd")},
+        "min_rating": {"type": "number"},
+    },
+    "context": {
+        "intent": {"type": "string", "enum": ["reserve_table", "outside_scope"]},
+        "travel_mode": {"type": "string", "enum": ["walk", "motorbike"]},
+        "avoid_rain": {"type": "boolean"},
+        "avoid_congestion": {"type": "boolean"},
+    },
+}
+# Keep optional fields in small groups so Anthropic can compile the output grammar.
 EXTRACTION_SCHEMA = {
     "type": "object",
     "additionalProperties": False,
+    "required": list(EXTRACTION_FIELDS),
     "properties": {
-        **{key: {"type": "string"} for key in ("date", "start_time", "end_time", "start_point", "end_point", "area_center", "city", "semantic_preference")},
-        **{key: {"type": "integer"} for key in ("budget_vnd", "max_travel_leg_min", "min_review_count", "max_item_price_vnd", "radius_m")},
-        **{key: {"type": "boolean"} for key in ("vegetarian_only", "avoid_rain", "avoid_congestion")},
-        **{key: {"type": "array", "items": {"type": "string"}} for key in ("required_items", "preferred_items", "unmapped_required_items")},
-        "min_rating": {"type": "number"},
-        "intent": {"type": "string", "enum": ["reserve_table", "outside_scope"]},
-        "travel_mode": {"type": "string", "enum": ["walk", "motorbike"]},
-        "snack": {"type": "string", "enum": ["required", "optional"]},
+        name: {"type": "object", "additionalProperties": False, "properties": fields}
+        for name, fields in EXTRACTION_FIELDS.items()
     },
 }
 
@@ -62,11 +81,16 @@ def call_anthropic(system, user, model, key):
     payload = {
         "model": model,
         "max_tokens": 512,
-        "temperature": 0,
         "system": system,
         "messages": [{"role": "user", "content": user}],
         "output_config": {"format": {"type": "json_schema", "schema": EXTRACTION_SCHEMA}},
     }
+    if model == "claude-sonnet-5-5":
+        # Extraction needs only the structured response and uses no tools.
+        payload["thinking"] = {"type": "between_tools"}
+        payload["output_config"]["effort"] = "low"
+    else:
+        payload["temperature"] = 0
     request = Request(ANTHROPIC_MESSAGES, data=json.dumps(payload, ensure_ascii=False).encode("utf-8"), headers={
         "content-type": "application/json",
         "x-api-key": key,
@@ -82,10 +106,15 @@ def call_anthropic(system, user, model, key):
     if response.get("stop_reason") != "end_turn":
         raise RuntimeError("Claude chưa trả về trích xuất hoàn chỉnh.")
     text = "".join(block["text"] for block in response["content"] if block["type"] == "text")
-    if not isinstance(json.loads(text), dict):
-        raise ValueError("Kết quả trích xuất phải là một đối tượng JSON.")
+    groups = json.loads(text)
+    if not isinstance(groups, dict) or groups.keys() != EXTRACTION_FIELDS.keys() or not all(
+        isinstance(group, dict) for group in groups.values()
+    ):
+        raise ValueError("Kết quả trích xuất không đúng cấu trúc JSON.")
+    extracted = {key: value for group in groups.values() for key, value in group.items()}
     usage = response["usage"]
-    return {"text": text, "model": response["model"], "tokens_in": usage["input_tokens"], "tokens_out": usage["output_tokens"]}
+    return {"text": json.dumps(extracted, ensure_ascii=False), "model": response["model"],
+            "tokens_in": usage["input_tokens"], "tokens_out": usage["output_tokens"]}
 
 
 @model_call

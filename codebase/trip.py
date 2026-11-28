@@ -9,7 +9,7 @@ from geo import literal_area
 
 MEAL_NAMES = {"sang": "breakfast", "trua": "lunch", "toi": "dinner", "nhe": "snack", "phu": "snack"}
 DAY_SLOTS = ("breakfast", "lunch", "dinner")
-UPDATE_FIELDS = {"start_point", "start_time", "end_point", "end_time", "area_center", "radius_m",
+UPDATE_FIELDS = {"start_point", "start_time", "end_point", "end_time", "area_center", "radius_m", "venue_area",
                  "min_rating", "min_review_count", "max_item_price_vnd", "max_travel_leg_min",
                  "semantic_preference", "avoid_rain", "avoid_congestion", "vegetarian_only", "travel_mode",
                  "required_items", "unmapped_required_items"}
@@ -158,6 +158,8 @@ class TripSession:
         if guard := guarded(request):
             return guard
         area, mentions_radius = literal_area(request)
+        if "venue_area" in query:
+            area.pop("venue_area", None)
         query = {**query, **area}
         if mentions_radius and "radius_m" not in query:
             return reply("can_lam_ro", "Bạn muốn tìm trong bán kính bao nhiêu mét hoặc kilomet?")
@@ -202,7 +204,10 @@ class TripSession:
                 return reply("can_lam_ro", "Hãy xác nhận các bữa trước đó đã ăn hay đã bỏ.")
 
         patch = {key: value for key, value in extracted.items() if key in UPDATE_FIELDS}
-        patch.update(literal_update(request))
+        literal = literal_update(request)
+        if "venue_area" in patch:
+            literal.pop("venue_area", None)
+        patch.update(literal)
         if "ban kinh" in text and "radius_m" not in patch:
             return reply("can_lam_ro", "Bạn muốn đổi sang bán kính bao nhiêu?")
         if event and not change:

@@ -202,6 +202,9 @@ function renderActive() {
   ui.sbStats.replaceChildren();
   for (const meal of plan?.completed_meals ?? []) ui.sbStops.append(renderStop(meal, 0, false));
   remaining.forEach((meal, index) => ui.sbStops.append(renderStop(meal, index + 1, plan.status === "lich_tham_khao")));
+  if (plan?.search_area?.venue_area) {
+    ui.sbStats.append(element("span", "Khu vực " + plan.search_area.venue_area, "sb-stat"));
+  }
   const price = prices(plan?.total_price_range_vnd, plan?.total_price_vnd);
   if (price) ui.sbStats.append(element("span", "Tiền món " + price, "sb-stat"));
   if (plan?.total_walk_estimate_min != null) {

@@ -28,8 +28,11 @@ SYSTEM = (
 LISTING_SYSTEM = SYSTEM + (
     "\nChế độ quán thật không có mã món. Ghi món bắt buộc chưa ánh xạ nếu được yêu cầu. "
     "Nếu có sở thích về loại quán hay phong cách ăn uống, chỉ ghi cụm từ đó vào semantic_preference. "
+    "Khi khách muốn ăn trong một khu vực, quận hoặc phường cụ thể, điền tên khu vực vào venue_area. "
+    "City chỉ nhận tên tỉnh hoặc thành phố được nêu rõ, không nhận tên quận, huyện, phường hoặc khu vực. "
     "Ghi điểm xuất phát vào start_point, điểm đến vào end_point, tâm của 'quanh X' vào area_center, "
-    "cự ly khai rõ quy đổi sang mét vào radius_m. Giữ nguyên tên hoặc cặp tọa độ khách viết. "
+    "cự ly khai rõ quy đổi sang mét vào radius_m. Nếu chỉ nêu tên khu vực, bỏ hẳn radius_m và area_center. "
+    "Giữ nguyên tên hoặc cặp tọa độ khách viết. "
     "Chỉ dùng area_center nếu khách nêu tâm. Cho yêu cầu dọc A đến B, điền start_point và end_point."
 )
 CHANGE_SYSTEM = LISTING_SYSTEM + (
@@ -42,12 +45,13 @@ FOOD_TOPIC = re.compile(
     r"\b(?:food\s*tour|lich an|an uong|di an|(?:lich|xep|lap)\b[^.!?]{0,50}\bbua|"
     r"an\s+(?:chay|sang|trua|toi|ca ngay|du|ba|3)|bua\s+(?:sang|trua|toi|nhe|phu)|"
     r"(?:ba|3|hai|2)\s+bua|ca sang,\s*trua,\s*toi|quan an|nha hang|cho an|dat ban|"
+    r"(?:len|lap|xep) lich\s+(?:(?:o|tai|trong)\s+)?khu vuc|"
     r"pho bo|bun cha|banh cuon|xoi lac|com chay|bun rieu|mien chay|lau ga)\b"
 )
 TRIP_DETAILS = re.compile(
     r"\b(?:ngan sach|ban kinh|vi tri|dang o|dang tai|bay gio|gio hien tai|xuat phat|"
     r"di bo|xe may|rating|luot danh gia|qua dong|het mon|dong cua|cho lau|tranh mua|tac duong|"
-    r"doi lich|doi gio|doi quan|them lai bua|thoi gian di|uu tien (?:mon|quan)|doi sang mon)\b|\d{1,2}:\d{2}"
+    r"doi lich|doi gio|doi quan|doi khu vuc|them lai bua|thoi gian di|uu tien (?:mon|quan)|doi sang mon)\b|\d{1,2}:\d{2}"
 )
 OTHER_TASK = re.compile(
     r"\b(?:ke (?:cho\s+\w+\s+)?(?:chuyen|truyen)|viet\s+(?:cho\s+\w+\s+)?(?:tho|truyen|code|ma nguon|email|bai van)|"
@@ -88,7 +92,7 @@ def trip_answer(text, trip):
             return outside_scope()
         return trip.new(extracted, request.strip())
     natural_update = trip.active is not None and re.match(
-        r"^(?:(?:minh|toi)\s+)?(?:da an|an xong|doi bua|doi lich|doi quan|doi gio|doi sang mon|giu bua|bo bua|"
+        r"^(?:(?:minh|toi)\s+)?(?:da an|an xong|doi bua|doi lich|doi quan|doi khu vuc|doi gio|doi sang mon|giu bua|bo bua|"
         r"them (?:lai )?bua|dang o|bay gio|ngan sach|ban kinh|uu tien (?:mon|quan)|"
         r"quan (?:bua )?(?:sang|trua|toi)|(?:muon|chan)\s+(?:doi|thay|an))\b", exact,
     )

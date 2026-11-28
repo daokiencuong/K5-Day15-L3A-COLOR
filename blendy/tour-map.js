@@ -53,7 +53,10 @@ window.foodtourMap = (() => {
     if (!window.L) return false;
     map = L.map("map", { zoomControl: false }).setView(center, 13);
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      maxZoom: 19, attribution: "© OpenStreetMap contributors",
+      maxZoom: 19,
+      // Identify this site to OSM without sending the saved chat URL.
+      referrerPolicy: "strict-origin",
+      attribution: '© <a href="https://www.openstreetmap.org/copyright" rel="noreferrer">OpenStreetMap</a> contributors',
     }).addTo(map);
     layer = L.layerGroup().addTo(map);
     return true;

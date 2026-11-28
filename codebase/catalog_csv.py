@@ -12,7 +12,7 @@ from pathlib import Path
 
 from embeddings import MODEL, relevance
 from foodtour import WINDOWS, clock, minutes, normalized
-from geo import distance_m, distance_to_segment_m, literal_area, resolve_place, within_catalog_area
+from geo import address_area, distance_m, distance_to_segment_m, literal_area, resolve_place, venue_area_key, within_catalog_area
 
 
 FIELDS = {"name", "price_range", "category", "address", "latitude", "longitude", "google_rating",
@@ -140,6 +140,8 @@ def plan_listings(query, rows, request, progress=None):
     if query.get("avoid_rain") or query.get("avoid_congestion") or query.get("travel_mode", "walk") != "walk":
         return result("thieu_du_lieu", "Chế độ quán thật chưa có dự báo mưa và giao thông theo tuyến.")
     explicit_area, mentions_radius = literal_area(request) if not progress.get("resolved_request") else ({}, False)
+    if "venue_area" in query:
+        explicit_area.pop("venue_area", None)
     query = {**query, **explicit_area}
     radius = query.get("radius_m")
     if (mentions_radius and radius is None) or (radius is not None and (type(radius) is not int or radius <= 0)):
@@ -158,22 +160,30 @@ def plan_listings(query, rows, request, progress=None):
     if slots is None:
         slots = ("breakfast", "lunch", "snack", "dinner") if query.get("snack") == "required" else ("breakfast", "lunch", "dinner")
     listings = [venue for venue in all_venues if venue["category"]]
+    search_area = None
+    if name := query.get("venue_area"):
+        key = venue_area_key(name)
+        matches = [(venue, label) for venue in listings if key and (label := address_area(venue["address"], key))]
+        if not matches:
+            return result("thieu_du_lieu", f"CSV chưa có địa chỉ quán xác nhận được khu vực {name}.")
+        listings = [venue for venue, _ in matches]
+        search_area = {"kind": "address_area", "venue_area": matches[0][1]}
     venues = [venue for venue in listings if venue["rating"] >= query.get("min_rating", 1)
               and venue["review_count"] >= query.get("min_review_count", 0)
               and venue["price_range_vnd"][1] <= query.get("max_item_price_vnd", budget)
               and venue["venue"] not in progress.get("excluded", ())]
-    search_area = None
     area_distances = {}
     if radius is not None:
         area_origin = resolve_place(progress["area_origin"], all_venues) if progress.get("area_origin") else origin
         if not area_origin:
             return result("can_lam_ro", "Không còn xác định được vùng tìm ban đầu.")
         if destination and center is None:
-            search_area = {"kind": "straight_segment_buffer", "radius_m": radius, "from": area_origin[0], "to": destination[0]}
+            search_area = {**(search_area or {}), "kind": "straight_segment_buffer",
+                           "radius_m": radius, "from": area_origin[0], "to": destination[0]}
             area_distances = {document(venue): distance_to_segment_m(venue["point"], area_origin[1], destination[1]) for venue in venues}
         else:
             center = center or area_origin
-            search_area = {"kind": "radius", "radius_m": radius, "center": center[0]}
+            search_area = {**(search_area or {}), "kind": "radius", "radius_m": radius, "center": center[0]}
             area_distances = {document(venue): distance_m(venue["point"], center[1]) for venue in venues}
         venues = [venue for venue in venues if area_distances[document(venue)] <= radius]
     preference = query.get("semantic_preference") or re.split(r"\b(?:ưu tiên|thích|muốn thử)\s+", request, maxsplit=1, flags=re.IGNORECASE)[-1]
@@ -208,7 +218,7 @@ def plan_listings(query, rows, request, progress=None):
         scheduled = schedule(slots, selection, query, begins, ends, origin[1], destination[1] if destination else None, progress)
         if scheduled:
             itinerary, final_walk, arrival = scheduled
-            if search_area:
+            if radius is not None:
                 for leg, venue in zip(itinerary, selection):
                     leg["distance_to_search_area_reference_m"] = round(area_distances[document(venue)], 1)
             relevance_total = sum(similarities[document(venue)] for venue in selection)
