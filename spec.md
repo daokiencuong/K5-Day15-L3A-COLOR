@@ -180,4 +180,4 @@ Ca `FT15` minh họa chờ hết mưa mới khởi hành. Ca `FT22` kiểm khả
 
 | Thời điểm | Đổi gì | Vì sao |
 |---|---|---|
-|  |  |  |
+| 28/11/2026, 14:52 | Thêm cột request AI/task thành công vào slide và báo cáo chi phí | Làm rõ mẫu số của phép tính bằng 75 lượt gọi model, 50 phiên và tỷ lệ đạt 30/30 của lượt 2. |

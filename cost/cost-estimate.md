@@ -10,10 +10,12 @@
 
 **50 phiên, seed 42, 0 phiên lỗi**. Mã chạy `simulate-1@20261128-141444`. Mẫu gồm 25 phiên lập trước chuyến, 20 phiên nhiều tiêu chí và 5 phiên đổi lịch. [CSV](simulate-1.csv) · [Tóm tắt máy sinh](simulate-1-summary.md) · [Trace](../traces/simulate-1.jsonl).
 
-| Mức giá model | USD/phiên | USD/task thành công | USD/tháng, 100 người | USD/tháng, 300 người | USD/tháng, 1.000 người | USD/người/tháng, cơ sở |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Claude Haiku 4.5 | $0.0035 | $0.0035 | $0.4394 | $1.32 | $4.39 | $0.0044 |
-| Claude Sonnet 4.6 | $0.0104 | $0.0104 | $1.32 | $3.95 | $13.18 | $0.0132 |
+| Mức giá model | Request AI/task thành công | USD/phiên | USD/task thành công | USD/tháng, 100 người | USD/tháng, 300 người | USD/tháng, 1.000 người | USD/người/tháng, cơ sở |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Claude Haiku 4.5 | 1,5 | $0.0035 | $0.0035 | $0.4394 | $1.32 | $4.39 | $0.0044 |
+| Claude Sonnet 4.6 | 1,5 | $0.0104 | $0.0104 | $1.32 | $3.95 | $13.18 | $0.0132 |
+
+Mỗi task tương ứng một phiên xếp lịch. Request AI là lượt gọi model. Tổng `model_calls` trong CSV là 75. Chia 75 cho số task thành công ước tính `50 × (30/30)` cho ra **1,5 request AI/task thành công**. Hai mức giá áp lên cùng lượt mô phỏng nên cùng dùng số request này.
 
 Chi phí mỗi task thành công bằng chi phí trung bình mỗi phiên chia cho tỷ lệ đạt lượt 2. Mô phỏng chọn câu từ benchmark và gọi từng lượt hỏi độc lập. Bảng chỉ tính tiền token theo bảng giá, chưa tính hạ tầng, lưu trữ, định tuyến và xác minh danh mục.
 
