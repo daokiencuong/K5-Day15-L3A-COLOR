@@ -1,6 +1,7 @@
 """Regression checks for Google sessions using the shared chat store and trip workflow."""
 
 import copy
+import csv
 import json
 import sys
 import threading
@@ -9,6 +10,7 @@ from datetime import date
 from http.client import HTTPConnection
 from http.server import ThreadingHTTPServer
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
@@ -638,6 +640,37 @@ class WebChatChecks(unittest.TestCase):
             "url": PROJECT_URL, "publishableKey": PUBLIC_KEY, "hasCatalog": False,
         }))
 
+    def test_nearby_search_filters_radius_and_keyword_without_login(self):
+        url = "/api/venues/nearby"
+        close = {**self.catalog[0], "name": "Bún chả gần", "google_rating": "", "opening_time": ""}
+        far = {**close, "name": "Bún chả xa", "latitude": "21.06"}
+        with TemporaryDirectory() as folder:
+            catalog = Path(folder) / "restaurants.csv"
+            with catalog.open("w", encoding="utf-8", newline="") as stream:
+                writer = csv.DictWriter(stream, fieldnames=close.keys())
+                writer.writeheader()
+                writer.writerows([far, close, close, self.catalog[1]])
+            with patch.dict("os.environ", {"FOODTOUR_CSV": str(catalog)}):
+                body = {"origin": "Ho Guom", "radius_m": 1000, "keyword": "bun ch"}
+                status, result = self.call("POST", body=body, token=None, base=url)
+                self.assertEqual(status, 200, result)
+                self.assertEqual(result["total"], 1)
+                venue, = result["venues"]
+                self.assertEqual(venue["name"], close["name"])
+                self.assertLessEqual(venue["distance_m"], body["radius_m"])
+                self.assertEqual(venue["coordinates"], [float(close["latitude"]), float(close["longitude"])])
+                self.assertIsNone(venue["rating"])
+                self.assertIsNone(venue["hours"])
+                status, result = self.call("POST", body={**body, "origin": venue["coordinates"]}, token=None, base=url)
+                self.assertEqual((status, result["venues"][0]["distance_m"]), (200, 0))
+                self.assertEqual(self.call("POST", body={**body, "origin": "Điểm không rõ"}, token=None, base=url)[0], 400)
+
+    def test_nearby_search_reports_invalid_radius_or_missing_catalog(self):
+        url = "/api/venues/nearby"
+        self.assertEqual(self.call("POST", body={"radius_m": 15000}, token=None, base=url)[0], 400)
+        self.assertEqual(self.call("POST", body={"origin": [0, 0]}, token=None, base=url)[0], 400)
+        self.assertEqual(self.call("POST", body={}, token=None, base=url)[0], 503)
+
     def test_web_serves_team_tour_with_shared_chat_controls(self):
         connection = HTTPConnection("127.0.0.1", self.server.server_port, timeout=5)
         try:
@@ -648,6 +681,8 @@ class WebChatChecks(unittest.TestCase):
             self.assertIn("Hà Nội Ăn Gì? · COLOR", html)
             self.assertIn('id="savedChats"', html)
             self.assertIn('src="tour.js"', html)
+            self.assertIn('src="nearby.js"', html)
+            self.assertIn('id="openNearby"', html)
             self.assertNotIn("function buildItin", html)
             self.assertIn("'sha256-", response.getheader("Content-Security-Policy"))
         finally:

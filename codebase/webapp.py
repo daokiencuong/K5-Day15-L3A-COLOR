@@ -11,7 +11,9 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from uuid import UUID
 
+from catalog_csv import nearby_listings, read_csv
 from chat_store import ChatStore, ChatStoreError
+from geo import within_catalog_area
 from tools import tra_dieu_kien_chang
 from trip import TripSession
 
@@ -21,6 +23,7 @@ PAGE_SIZE = 20
 STATIC = {
     "/tour.js": ("tour.js", "text/javascript"),
     "/tour-map.js": ("tour-map.js", "text/javascript"),
+    "/nearby.js": ("nearby.js", "text/javascript"),
 }
 WEB_DIR = Path(__file__).resolve().parents[1] / "blendy"
 ASSETS = re.compile(r"/(?:favicon\.svg|sheets/[A-Za-z0-9_-]+\.png|_fonts/[A-Za-z0-9_,-]+\.woff2)")
@@ -172,6 +175,11 @@ def make_handler(project, answer, planner):
                     self.send_json(200, {"url": project.url, "publishableKey": project.key,
                                          "hasCatalog": has_catalog()})
                     return
+                if path == "/api/venues/nearby":
+                    if self.command != "POST":
+                        raise ApiError(405, "Dùng thao tác tìm quán trên giao diện.")
+                    self.send_json(200, self.search_venues(self.json_body()))
+                    return
                 self.send_json(*self.chats(path))
             except ApiError as error:
                 self.send_json(error.status, {"error": str(error)})
@@ -183,6 +191,30 @@ def make_handler(project, answer, planner):
             except Exception as error:
                 logging.error("Lỗi bản web (%s)", type(error).__name__)
                 self.send_json(500, {"error": "Chưa xử lý được yêu cầu. Hãy thử lại."})
+
+        def search_venues(self, body):
+            keyword, radius = body.get("keyword", ""), body.get("radius_m", 2000)
+            if not isinstance(keyword, str) or len(keyword) > 100:
+                raise ApiError(400, "Từ khóa tìm quán tối đa 100 ký tự.")
+            if type(radius) is not int or not 250 <= radius <= 10000:
+                raise ApiError(400, "Chọn bán kính từ 250 m đến 10 km.")
+            origin = body.get("origin", "Hồ Hoàn Kiếm")
+            if isinstance(origin, list):
+                if (len(origin) != 2 or any(type(value) not in (int, float) for value in origin)
+                        or not within_catalog_area(origin)):
+                    raise ApiError(400, "Vị trí này nằm ngoài vùng dữ liệu Hà Nội. Chọn một điểm tìm khác.")
+            elif not isinstance(origin, str) or not 0 < len(origin.strip()) <= 160:
+                raise ApiError(400, "Nhập một điểm tìm kiếm ở Hà Nội hoặc dùng vị trí của bạn.")
+            if not has_catalog():
+                raise ApiError(503, "Danh mục quán hiện chưa sẵn sàng. Bạn thử lại sau nhé.")
+            try:
+                rows = read_csv(Path(os.environ["FOODTOUR_CSV"].strip()))
+            except (OSError, ValueError) as error:
+                raise ApiError(503, "Chưa đọc được danh mục quán. Bạn thử lại sau nhé.") from error
+            try:
+                return nearby_listings(rows, origin, radius, keyword)
+            except ValueError as error:
+                raise ApiError(400, str(error)) from error
 
         def chats(self, path):
             route = re.fullmatch(r"/api/chats(?:/([^/]+)(/turns)?)?", path)

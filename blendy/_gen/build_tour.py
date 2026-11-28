@@ -25,15 +25,20 @@ s = s.replace(
     'crossorigin="anonymous"></script>\n'
     '<script defer src="mapbox-token.js"></script>\n'
     '<script defer src="tour-map.js"></script>\n'
-    '<script defer src="tour.js"></script>\n</head>', 1)
+    '<script defer src="tour.js"></script>\n'
+    '<script defer src="nearby.js"></script>\n</head>', 1)
 
 # ---------- CSS ----------
 EXTRA_CSS = r"""
 /* ===== prompt bar ===== */
 .prompt-wrap{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--n)*30);z-index:30;width:min(720px,92vw);display:flex;flex-direction:column;align-items:center;gap:10px}
 .chips{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.prompt-tools{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
 .chip{min-height:38px;background:#31202e;border:1px solid #79576d;color:#fff5ea;font:inherit;font-size:13px;font-weight:650;padding:7px 14px;border-radius:999px;cursor:pointer;box-shadow:0 3px 10px #21182030;transition:background .2s,border-color .2s}
 .chip:hover{background:#4a2c45;border-color:#e4abce}
+.nearby-trigger{background:#ffe3a2;border-color:#e6b85d;color:#302016;font-weight:750;display:inline-flex;align-items:center;gap:7px}
+.nearby-trigger:hover{background:#ffd47b;border-color:#a7772b}
+.nearby-trigger::before{content:"";width:9px;height:9px;border:1.5px solid currentColor;border-radius:50%;box-shadow:5px 5px 0 -4px currentColor}
 .prompt-bar{display:flex;align-items:center;gap:10px;width:100%;background:#211820f5;border:1px solid #ffffff38;border-radius:999px;padding:7px 7px 7px 16px;box-shadow:0 10px 30px #21182065}
 .prompt-bar:focus-within{border-color:#e4abce;box-shadow:0 0 0 3px #e4abce55,0 10px 30px #21182065}
 .prompt-icon{font-size:20px;line-height:1}
@@ -45,6 +50,7 @@ EXTRA_CSS = r"""
 .prompt-go:active:not(:disabled){transform:scale(.94)}
 .prompt-go:disabled{opacity:.55;cursor:default}
 body.map-mode .chips{display:none}
+body.map-mode .prompt-tools{justify-content:flex-start}
 body.map-mode .prompt-wrap{left:24px;transform:none;bottom:24px;width:min(420px,calc(100vw - 480px));align-items:stretch}
 
 /* dark-look map from standard OSM tiles (no API key needed) */
@@ -202,6 +208,31 @@ body:not(.map-mode) .trip-history{display:none}
 .stop-actions a{color:#ffe0f1;text-decoration:none;font-size:11px}
 .sb-handle{width:100%;background:transparent;border:0}
 .sb-nav{text-align:center;text-decoration:none}
+.nearby-dialog{width:min(640px,calc(100vw - 24px));max-height:85dvh;overflow:auto;background:#211820;color:#fff5ea;border:1px solid #79576d;border-radius:22px;padding:clamp(14px,4vw,24px);box-shadow:0 24px 80px #0008}
+.nearby-dialog::backdrop{background:#171019b8}
+.nearby-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+.nearby-head h2{font-size:22px;line-height:1.2;margin:0}
+.nearby-close{width:40px;height:40px;background:#3a2838;color:inherit;border:1px solid #79576d;border-radius:50%;font-size:18px;cursor:pointer}
+.nearby-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end}
+.nearby-form label{display:grid;gap:5px;font-size:13px}
+.nearby-keyword{grid-column:1/-1}
+.nearby-form input,.nearby-form select{width:100%;min-width:0;min-height:42px;padding:8px 10px;border:1px solid #79576d;border-radius:10px;background:#31202e;color:inherit;font:inherit;font-size:16px;color-scheme:dark}
+.nearby-form input::placeholder{color:#dccbd8}
+.nearby-actions{grid-column:1/-1;display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap}
+.nearby-submit,.nearby-directions{background:#ffe3a2;border-color:#e6b85d;color:#302016;font-weight:750}
+.nearby-submit:hover,.nearby-directions:hover{background:#ffd47b;border-color:#a7772b}
+.nearby-dialog button:disabled{opacity:.55;cursor:default}
+.nearby-status{margin:14px 0 8px;color:#dccbd8;font-size:13px}
+.nearby-status[data-error="true"]{color:#ffb4bb}
+.nearby-results{display:grid;gap:8px}
+.nearby-card{background:#31202e;border:1px solid #79576d;border-radius:13px}
+.nearby-card summary{padding:12px;cursor:pointer}
+.nearby-card summary:focus-visible{outline:2px solid #ffdb8a;outline-offset:2px;border-radius:12px}
+.nearby-card summary strong{overflow-wrap:anywhere}
+.nearby-distance{float:right;margin-left:10px;color:#ffe3a2;font-size:13px}
+.nearby-details{padding:0 12px 12px;overflow-wrap:anywhere}
+.nearby-details p{margin:4px 0 8px;color:#f2e1ed;font-size:13px}
+.nearby-directions{display:inline-flex;align-items:center;margin-top:4px;text-decoration:none}
 @media (max-width:820px){
   .tour-account,body.map-mode .tour-account{right:12px;top:12px;gap:5px}
   .tour-account button{padding-inline:10px;font-size:12px}
@@ -227,7 +258,9 @@ s = s.replace("</style>", EXTRA_CSS + "\n</style>", 1)
 # ---------- guard autoplay while in map mode ----------
 s = s.replace(
     "if(document.visibilityState==='visible' && performance.now()-lastInteraction>6000 && !busy) next();",
-    "if(document.visibilityState==='visible' && !document.body.classList.contains('map-mode') && performance.now()-lastInteraction>6000 && !busy) next();")
+    "if(document.visibilityState==='visible' && !document.body.classList.contains('map-mode') && !document.querySelector('dialog[open]') && performance.now()-lastInteraction>6000 && !busy) next();")
+s = s.replace("window.addEventListener('keydown',e=>{\n  if(e.key==='ArrowRight')",
+              "window.addEventListener('keydown',e=>{\n  if(e.target.closest?.('input, select, dialog')) return;\n  if(e.key==='ArrowRight')", 1)
 # expose an idle-reset the tour script can call (lastInteraction lives in this closure)
 s = s.replace(
     "function next(){ goTo((current+1)%4,1); lastInteraction=performance.now(); }",
@@ -275,9 +308,12 @@ APP_HTML = """
 </aside>
 
 <div class="prompt-wrap" id="promptWrap">
-  <div class="chips" id="chips">
-    <button type="button" class="chip" data-q="Lập lịch ăn ở Hà Nội ngày 28/11/2026, ngân sách 200k, đi bộ.">Lịch 3 bữa · 200k</button>
-    <button type="button" class="chip" data-q="Lập lịch ăn ở Hà Nội ngày 28/11/2026, ngân sách 300k và có bữa nhẹ.">Thêm bữa nhẹ · 300k</button>
+  <div class="prompt-tools">
+    <div class="chips" id="chips">
+      <button type="button" class="chip" data-q="Lập lịch ăn ở Hà Nội ngày 28/11/2026, ngân sách 200k, đi bộ.">Lịch 3 bữa · 200k</button>
+      <button type="button" class="chip" data-q="Lập lịch ăn ở Hà Nội ngày 28/11/2026, ngân sách 300k và có bữa nhẹ.">Thêm bữa nhẹ · 300k</button>
+    </div>
+    <button type="button" class="chip nearby-trigger" id="openNearby" aria-haspopup="dialog" aria-controls="nearby">Tìm quán gần đây</button>
   </div>
   <p id="tourStatus" class="tour-status" role="status" aria-live="polite" hidden></p>
   <div id="tripHistory" class="trip-history" role="log" aria-label="Tin nhắn gần đây" aria-live="polite" hidden>
@@ -290,6 +326,42 @@ APP_HTML = """
     <button type="submit" class="prompt-go" id="promptGo" aria-label="Gửi yêu cầu">➜</button>
   </form>
 </div>
+
+<dialog class="nearby-dialog" id="nearby" aria-labelledby="nearbyTitle">
+  <div class="nearby-head">
+    <h2 id="nearbyTitle">Tìm quán gần đây</h2>
+    <button type="button" class="nearby-close" id="closeNearby" aria-label="Đóng tìm quán" autofocus>×</button>
+  </div>
+  <form class="nearby-form" id="nearbyForm">
+    <label class="nearby-keyword">Tên quán hoặc món
+      <input type="search" id="nearbyKeyword" maxlength="100" placeholder="Ví dụ: bún chả">
+    </label>
+    <label>Tìm quanh
+      <input type="text" id="nearbyOrigin" value="Hồ Hoàn Kiếm" list="nearbyPlaces" maxlength="160" required>
+    </label>
+    <datalist id="nearbyPlaces">
+      <option value="Hồ Hoàn Kiếm"></option>
+      <option value="Nhà hát Lớn"></option>
+      <option value="Phường Tây Hồ"></option>
+    </datalist>
+    <label>Bán kính
+      <select id="nearbyRadius">
+        <option value="500">500 m</option>
+        <option value="1000">1 km</option>
+        <option value="2000" selected>2 km</option>
+        <option value="3000">3 km</option>
+        <option value="5000">5 km</option>
+        <option value="10000">10 km</option>
+      </select>
+    </label>
+    <div class="nearby-actions">
+      <button type="button" class="chip" id="nearbyLocation">Dùng vị trí của tôi</button>
+      <button type="submit" class="chip nearby-submit" id="nearbySearch">Tìm quán</button>
+    </div>
+  </form>
+  <p class="nearby-status" id="nearbyStatus" role="status" aria-live="polite"></p>
+  <div class="nearby-results" id="nearbyResults"></div>
+</dialog>
 
 <div class="tour-app" id="tourApp" aria-hidden="true">
   <div id="map" aria-label="Bản đồ các điểm ăn"></div>
