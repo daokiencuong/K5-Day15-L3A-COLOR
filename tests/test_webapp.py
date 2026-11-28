@@ -19,6 +19,7 @@ from agent import answer
 from catalog_csv import plan_listings
 from chat_store import ChatStore, ChatStoreError
 from check_trip import rows
+from geo import HANOI_WARDS
 from webapp import make_handler
 
 
@@ -181,6 +182,58 @@ class WebChatChecks(unittest.TestCase):
         response = json.loads(result["chat"]["messages"][-1]["content"])
         self.assertEqual(response["status"], "thieu_du_lieu")
         self.assertEqual(response["itinerary"], [])
+
+    def test_can_create_itinerary_in_each_hanoi_ward(self):
+        self.assertEqual(len(set(HANOI_WARDS)), 51)
+        sample = rows()
+        for ward in HANOI_WARDS:
+            with self.subTest(ward=ward):
+                self.chat_id = str(uuid4())
+                candidates = [
+                    {**venue, "ward": ward, "latitude": "21.1", "longitude": "105.50"}
+                    for venue in sample[:3]
+                ]
+                self.catalog = candidates + sample[3:]
+                request = (
+                    f"Quán thật: Lên lịch ăn ba bữa ở phường {ward}, "
+                    "ngày 28/11/2026, ngân sách 350.000 đồng."
+                )
+                status, response = self.create(request)
+                self.assertEqual(status, 201, response)
+                plan = response["chat"]["active"]
+                self.assertIsNotNone(plan, response["chat"]["messages"][-1]["content"])
+                self.assertEqual(plan["search_area"], {"kind": "ward", "venue_area": f"Phường {ward}"})
+                self.assertEqual({meal["venue"] for meal in plan["itinerary"]}, {row["name"] for row in candidates})
+                self.assertTrue(plan["start_point"].endswith(ward))
+
+    def test_ward_requires_verified_data_for_ambiguous_legacy_addresses(self):
+        for venue in self.catalog:
+            venue["address"] += ", Cầu Giấy, Hà Nội"
+        status, response = self.create(
+            "Quán thật: Lên lịch ăn ba bữa ở phường Cầu Giấy, ngày 28/11/2026, ngân sách 350.000 đồng."
+        )
+        self.assertEqual(status, 201, response)
+        self.assertIsNone(response["chat"]["active"])
+        result = json.loads(response["chat"]["messages"][-1]["content"])
+        self.assertEqual(result["search_area"]["venue_area"], "Phường Cầu Giấy")
+        self.assertEqual(result["status"], "thieu_du_lieu")
+        self.assertEqual(result["itinerary"], [])
+
+    def test_model_default_radius_does_not_override_ward_request(self):
+        for venue in self.catalog:
+            venue["address"] += ", Cửa Nam, Hà Nội"
+        model_result = {"date": "2026-11-28", "budget_vnd": 350_000, "venue_area": "Cửa Nam", "radius_m": 0}
+        self.patch(patch("agent.call_model", return_value={"text": json.dumps(model_result)}))
+        request = "Quán thật: Lên lịch ăn ba bữa ở phường Cửa Nam, ngày 28/11/2026, ngân sách 350.000 đồng."
+        status, response = self.create(request)
+        self.assertEqual(status, 201, response)
+        self.assertEqual(response["chat"]["active"]["search_area"]["venue_area"], "Phường Cửa Nam")
+
+        self.chat_id = str(uuid4())
+        status, response = self.create(request + " Bán kính 0 m.")
+        self.assertEqual(status, 201, response)
+        result = json.loads(response["chat"]["messages"][-1]["content"])
+        self.assertEqual(result["status"], "can_lam_ro")
 
     def test_creation_retry_and_sample_plan_persistence(self):
         sample = "Lập lịch ăn ngày 28/11/2026, ngân sách 200k, đi bộ và ăn phở bò."

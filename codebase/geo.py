@@ -2,6 +2,7 @@
 
 import math
 import re
+from statistics import mean
 
 from foodtour import normalized
 
@@ -14,11 +15,26 @@ LANDMARKS = {
 }
 COORDINATES = re.compile(r"\(?\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*\)?")
 AREA_PREFIX = re.compile(r"^(?:quan|huyen|phuong|xa|thi xa|thi tran) ")
+# Phụ lục II của Quyết định 19/2025/QĐ-TTg, thành phố Hà Nội.
+HANOI_WARDS = (
+    "Ba Đình", "Ngọc Hà", "Giảng Võ", "Hoàn Kiếm", "Cửa Nam", "Phú Thượng", "Hồng Hà", "Tây Hồ",
+    "Bồ Đề", "Việt Hưng", "Phúc Lợi", "Long Biên", "Nghĩa Đô", "Cầu Giấy", "Yên Hòa",
+    "Ô Chợ Dừa", "Láng", "Văn Miếu - Quốc Tử Giám", "Kim Liên", "Đống Đa", "Hai Bà Trưng", "Vĩnh Tuy",
+    "Bạch Mai", "Vĩnh Hưng", "Định Công", "Tương Mai", "Lĩnh Nam", "Hoàng Mai", "Hoàng Liệt", "Yên Sở",
+    "Phương Liệt", "Khương Đình", "Thanh Xuân", "Từ Liêm", "Thượng Cát", "Đông Ngạc", "Xuân Đỉnh",
+    "Tây Tựu", "Phú Diễn", "Xuân Phương", "Tây Mỗ", "Đại Mỗ", "Thanh Liệt", "Kiến Hưng", "Hà Đông",
+    "Yên Nghĩa", "Phú Lương", "Sơn Tây", "Tùng Thiện", "Dương Nội", "Chương Mỹ",
+)
+AMBIGUOUS_WARD_LABELS = {
+    "ba dinh", "hoan kiem", "tay ho", "long bien", "cau giay", "dong da", "hai ba trung",
+    "hoang mai", "thanh xuan", "ha dong", "son tay", "chuong my", "tu liem",
+}
 
 
 def within_catalog_area(point):
     lat, lon = point
-    return 20.8 <= lat <= 21.3 and 105.55 <= lon <= 106
+    # Coarse city envelope for coordinate validation, including Sơn Tây.
+    return 20.4 <= lat <= 21.4 and 105.25 <= lon <= 106.05
 
 
 def place_key(text):
@@ -29,14 +45,35 @@ def venue_area_key(name):
     return AREA_PREFIX.sub("", place_key(name))
 
 
-def address_area(address, area_key):
-    """Return the matching area label from a structured Hanoi address."""
+WARD_NAMES = {place_key(name): name for name in HANOI_WARDS}
+
+
+def hanoi_ward_name(name):
+    name, _, tail = name.partition(",")
+    if tail and place_key(tail) not in {"ha noi", "tp ha noi", "thanh pho ha noi"}:
+        return None
+    key = place_key(name)
+    return WARD_NAMES.get(key) or WARD_NAMES.get(key.removeprefix("phuong "))
+
+
+def hanoi_address_areas(address):
     parts = [part.strip() for part in (address or "").split(",")]
     for index, part in enumerate(parts):
         if re.fullmatch(r"(?:thanh pho |tp )?ha noi(?: \d+)?", place_key(part)):
             # A detailed address starts with the street. A short address may start with the area itself.
-            areas = parts[1:index] if index > 1 else parts[:index]
-            return next((area for area in areas if venue_area_key(area) == area_key), None)
+            return parts[1:index] if index > 1 else parts[:index]
+    return []
+
+
+def address_area(address, area_key):
+    """Return the matching area label from a structured Hanoi address."""
+    return next((area for area in hanoi_address_areas(address) if venue_area_key(area) == area_key), None)
+
+
+def address_ward(address):
+    areas = hanoi_address_areas(address)
+    if areas and place_key(areas[-1]) not in AMBIGUOUS_WARD_LABELS:
+        return hanoi_ward_name(areas[-1])
     return None
 
 
@@ -48,6 +85,11 @@ def resolve_place(name, listings):
     key = place_key(name)
     if key in LANDMARKS:
         return LANDMARKS[key]
+    if key.startswith("phuong ") and (ward := hanoi_ward_name(name)):
+        points = [venue["point"] for venue in listings if venue.get("ward") == ward and venue.get("category")]
+        if points:
+            latitudes, longitudes = zip(*points)
+            return f"Tâm tọa độ các quán tại phường {ward}", (mean(latitudes), mean(longitudes))
     matches = {venue["point"]: venue["venue"] for venue in listings
                if key and key in {place_key(venue["venue"]), place_key(venue["address"] or "")}}
     if len(matches) == 1:
@@ -56,7 +98,7 @@ def resolve_place(name, listings):
     return None
 
 
-def literal_area(request):
+def literal_area(request, *, venue_area=None):
     """Read measurements and explicit Vietnamese location phrases in offline mode."""
     text = normalized(request)
     fields = {}
@@ -76,14 +118,26 @@ def literal_area(request):
         center = re.search(r"\b(?:quanh|tam la|tinh tu)\s+(.+?)" + boundary, text[radius.end():])
         if center:
             fields["area_center"] = center[1].strip()
-    area_boundary = r"(?=\s*(?:[,;.!?]|\s+(?:ngay|vao ngay|voi|ngan sach|di bo|xuat phat|uu tien|thoi)\b|$))"
-    area = re.search(r"\bkhu vuc\s+(?:(?:sang|thanh)\s+)?(.+?)" + area_boundary, text)
-    if area and not re.search(
-        r"\b(?:quanh|tu|den|xuat phat|dang o|dang tai)(?:\s+(?:o|tai|trong))?\s*$", text[:area.start()]
-    ):
+    area_boundary = r"(?=\s*(?:[,;.!?]|\s+(?:ngay|vao ngay|voi|ngan sach|di bo|xuat phat|uu tien|thoi|ban kinh)\b|$))"
+    scopes = r"\b(?:khu vuc\s+(?:(?:sang|thanh)\s+)?|(?=phuong\s+))(.+?)"
+    for area in re.finditer(scopes + area_boundary, text):
+        before = text[:area.start()]
+        if re.search(
+            r"\b(?:tu|den|qua|ngoai|xuat phat|dang o|dang tai|(?:toi|minh|em)\s+(?:o|tai))"
+            r"(?:\s+(?:o|tai|trong))?\s*$", before
+        ):
+            continue
         name = area[1].strip()
-        if venue_area_key(name) not in {"", "ha noi", "thanh pho ha noi"}:
+        key = place_key(name)
+        ward = hanoi_ward_name(name) if key.startswith("phuong ") else None
+        if re.search(r"\bquanh\s*$", before) and (mentions_radius or not ward):
+            continue
+        if ward:
+            fields["venue_area"] = f"Phường {ward}"
+            break
+        if not venue_area and venue_area_key(name) not in {"", "ha noi", "thanh pho ha noi"}:
             fields["venue_area"] = name
+            break
     return fields, mentions_radius
 
 

@@ -72,15 +72,25 @@ Bản đồ mặc định dùng OpenStreetMap để hiện ghim và đường n�
 ## 3. Kiểm thử từ đăng nhập đến lưu lịch
 
 1. Bấm **Đăng nhập Google**. Khi web mở lại, kiểm tra có nút **Lịch của tôi** và **Đăng xuất**.
-2. Tạo lịch mới và gửi yêu cầu mẫu bên dưới. Kiểm tra có ba bữa, ba ghim, địa chỉ của các quán ghi Cầu Giấy và cận trên tiền món trong ngân sách. Web hiện **Đã lưu vào Lịch của tôi**.
+2. Tạo lịch mới và gửi yêu cầu mẫu bên dưới. Kiểm tra nhãn **Khu vực** đúng phường, có ba bữa và ba ghim, với cận trên tiền món trong ngân sách. Web hiện **Đã lưu vào Lịch của tôi**.
 3. Đóng tab. Mở lại cùng địa chỉ localhost trong cùng trình duyệt rồi vào **Lịch của tôi** và mở lịch vừa tạo. Kiểm tra các quán, giờ và ghim vẫn khớp.
 4. Trong lịch đã mở, gửi **Bỏ bữa trưa**. Kiểm tra app hiện đề xuất mới. Bấm **Chọn lịch 1** hoặc nút chọn của phương án đề xuất. Sau khi áp dụng, lịch còn bữa sáng và bữa tối. Tải lại tab để kiểm tra hai bữa và hai ghim vẫn còn.
 
 ```text
-Lên lịch ăn 3 bữa ở Hà Nội ngày 29/11/2026, chỉ chọn quán có địa chỉ Cầu Giấy, ngân sách 400.000 đồng, đi bộ.
+Lên lịch ăn 3 bữa ở phường Giảng Võ, Hà Nội, ngày 29/11/2026, ngân sách 450.000 đồng, đi bộ.
 ```
 
-Có thể thay ngày trong yêu cầu. Khung giờ và giá là dữ liệu tham khảo trong CSV. Trên màn hình hẹp, thu gọn khung lịch bằng thanh ngang ở đầu khung để xem rõ bản đồ.
+Có thể thay ngày và thay `phường Giảng Võ` bằng `phường Cửa Nam`, `phường Láng` hoặc tên phường khác. Khung giờ và giá là dữ liệu tham khảo trong CSV. Trên màn hình hẹp, thu gọn khung lịch bằng thanh ngang ở đầu khung để xem rõ bản đồ.
+
+App nhận tên của cả 51 phường Hà Nội. Với yêu cầu theo phường, app giữ phạm vi đã chọn. Nếu chưa có đủ quán đã xác định thuộc phường đó, app báo thiếu dữ liệu. Để kiểm tra số quán có thể dùng theo từng phường, chạy lệnh dưới đây từ thư mục repo và xem `ward_coverage`. Số quán trong mục này được đếm trước khi áp giờ ăn và ngân sách. [Danh mục hành chính theo Quyết định 19/2025/QĐ-TTg](https://vanban.chinhphu.vn/?classid=1&docid=214409&pageid=27160)
+
+```powershell
+python -X utf8 codebase/catalog_csv.py "C:/Foodtour/data/saved_list_places_final.csv"
+```
+
+Nếu CSV có địa chỉ cũ hoặc chỉ ghi tên quận, nhóm có thể bổ sung cột `ward` với tên phường hiện hành đã xác minh cho từng quán. Ví dụ ghi `Cầu Giấy` hoặc `Phường Cầu Giấy` ở cột này. [Quy tắc đọc CSV](../data/DATA_CARD.md)
+
+Chạy `python -m unittest discover -s tests` để kiểm riêng việc nhận đủ 51 tên phường và giữ các điểm ăn trong phường bằng dữ liệu giả lập.
 
 Để kiểm quyền truy cập, sao chép link lịch rồi mở cửa sổ ẩn danh. Đăng nhập ở trang chủ bằng tài khoản Google thứ hai có quyền thử app, sau đó mở link đã sao chép. **Lịch của tôi** ở tài khoản thứ hai chỉ hiện lịch của tài khoản đó. Khi mở link của tài khoản đầu, web báo không tìm thấy lịch.
 

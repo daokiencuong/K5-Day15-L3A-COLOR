@@ -4,7 +4,7 @@ import re
 from dataclasses import asdict, dataclass, field, replace
 
 from foodtour import MEALS, clock, minutes, normalized
-from geo import literal_area
+from geo import literal_area, place_key
 
 
 MEAL_NAMES = {"sang": "breakfast", "trua": "lunch", "toi": "dinner", "nhe": "snack", "phu": "snack"}
@@ -34,9 +34,9 @@ def meal_mentions(text, pattern):
     return {MEAL_NAMES[match] for match in re.findall(pattern + r"\s+(?:quan\s+)?(?:bua\s+)?(sang|trua|toi|nhe|phu)\b", text)}
 
 
-def literal_update(request):
+def literal_update(request, venue_area=None):
     text = normalized(request)
-    patches, _ = literal_area(request)
+    patches, _ = literal_area(request, venue_area=venue_area)
     location = re.search(r"\b(?:dang o|dang tai|vi tri hien tai la|o cho)\s+(.+?)"
                          r"(?=\s*(?:[,;](?!\s*\d)|[.!?](?!\d)|\s+(?:luc|bay gio|hien tai|con|giu)\b|$))", text)
     start = re.search(r"\b(?:bay gio(?: la)?|hien tai(?: la)?|doi tu|doi den|di lai luc)\s+(\d{1,2}:\d{2})\b", text)
@@ -157,14 +157,14 @@ class TripSession:
         self.pending, self.suggestion = [], None
         if guard := guarded(request):
             return guard
-        area, mentions_radius = literal_area(request)
-        if "venue_area" in query:
-            area.pop("venue_area", None)
+        area, mentions_radius = literal_area(request, venue_area=query.get("venue_area"))
         query = {**query, **area}
         if mentions_radius and "radius_m" not in query:
             return reply("can_lam_ro", "Bạn muốn tìm trong bán kính bao nhiêu mét hoặc kilomet?")
         slots = MEALS if query.get("snack") == "required" else DAY_SLOTS
-        origin = query.get("start_point") or query.get("area_center") or "O"
+        venue_area = query.get("venue_area") or ""
+        default_start = venue_area if place_key(venue_area).startswith("phuong ") else "O"
+        origin = query.get("start_point") or query.get("area_center") or default_start
         trip = Trip(query, request, origin, slots)
         return self.propose(trip, initial=True)
 
@@ -204,10 +204,7 @@ class TripSession:
                 return reply("can_lam_ro", "Hãy xác nhận các bữa trước đó đã ăn hay đã bỏ.")
 
         patch = {key: value for key, value in extracted.items() if key in UPDATE_FIELDS}
-        literal = literal_update(request)
-        if "venue_area" in patch:
-            literal.pop("venue_area", None)
-        patch.update(literal)
+        patch.update(literal_update(request, venue_area=patch.get("venue_area")))
         if "ban kinh" in text and "radius_m" not in patch:
             return reply("can_lam_ro", "Bạn muốn đổi sang bán kính bao nhiêu?")
         if event and not change:

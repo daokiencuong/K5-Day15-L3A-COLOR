@@ -29,6 +29,7 @@ LISTING_SYSTEM = SYSTEM + (
     "\nChế độ quán thật không có mã món. Ghi món bắt buộc chưa ánh xạ nếu được yêu cầu. "
     "Nếu có sở thích về loại quán hay phong cách ăn uống, chỉ ghi cụm từ đó vào semantic_preference. "
     "Khi khách muốn ăn trong một khu vực, quận hoặc phường cụ thể, điền tên khu vực vào venue_area. "
+    "Giữ nguyên từ phường hoặc quận nếu người dùng nêu. Với yêu cầu ăn quanh một phường và không nêu bán kính, dùng venue_area. "
     "City chỉ nhận tên tỉnh hoặc thành phố được nêu rõ, không nhận tên quận, huyện, phường hoặc khu vực. "
     "Ghi điểm xuất phát vào start_point, điểm đến vào end_point, tâm của 'quanh X' vào area_center, "
     "cự ly khai rõ quy đổi sang mét vào radius_m. Nếu chỉ nêu tên khu vực, bỏ hẳn radius_m và area_center. "
@@ -45,7 +46,7 @@ FOOD_TOPIC = re.compile(
     r"\b(?:food\s*tour|lich an|an uong|di an|(?:lich|xep|lap)\b[^.!?]{0,50}\bbua|"
     r"an\s+(?:chay|sang|trua|toi|ca ngay|du|ba|3)|bua\s+(?:sang|trua|toi|nhe|phu)|"
     r"(?:ba|3|hai|2)\s+bua|ca sang,\s*trua,\s*toi|quan an|nha hang|cho an|dat ban|"
-    r"(?:len|lap|xep) lich\s+(?:(?:o|tai|trong)\s+)?khu vuc|"
+    r"(?:len|lap|xep) lich\s+(?:(?:o|tai|trong)\s+)?(?:khu vuc|phuong)|"
     r"pho bo|bun cha|banh cuon|xoi lac|com chay|bun rieu|mien chay|lau ga)\b"
 )
 TRIP_DETAILS = re.compile(
@@ -70,6 +71,14 @@ def accepts_food_request(request, *, revision=False):
     return not OTHER_TASK.search(text) and bool(FOOD_TOPIC.search(text) or (revision and TRIP_DETAILS.search(text)))
 
 
+def extract_trip_query(system, request):
+    query = json.loads(call_model(system, request)["text"])
+    # Claude can emit a default radius even for a named ward with no distance in the request.
+    if not re.search(r"\b(?:ban kinh|\d+\s*(?:km|m|met)|cay so|ki lo met)\b", normalized(request)):
+        query.pop("radius_m", None)
+    return query
+
+
 def trip_answer(text, trip):
     prefix, separator, request = text.partition(":")
     command = normalized(prefix.strip())
@@ -87,7 +96,7 @@ def trip_answer(text, trip):
             return guard
         if not accepts_food_request(request):
             return outside_scope()
-        extracted = json.loads(call_model(LISTING_SYSTEM, request.strip())["text"])
+        extracted = extract_trip_query(LISTING_SYSTEM, request.strip())
         if extracted.get("intent") == "outside_scope":
             return outside_scope()
         return trip.new(extracted, request.strip())
@@ -104,7 +113,7 @@ def trip_answer(text, trip):
             return outside_scope()
         if trip.active is None:
             return trip.show()
-        extracted = json.loads(call_model(CHANGE_SYSTEM, update)["text"])
+        extracted = extract_trip_query(CHANGE_SYSTEM, update)
         if extracted.get("intent") == "outside_scope":
             return outside_scope()
         return trip.revise(extracted, update)
