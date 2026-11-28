@@ -104,8 +104,6 @@ body.map-mode .sidebar{transform:translateX(0);transition-delay:.12s}
 .mode-toggle{display:flex;gap:8px;margin-top:12px}
 .mode-toggle button{flex:1;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);color:rgba(255,255,255,.75);font-family:inherit;font-size:12px;font-weight:500;padding:8px 0;border-radius:999px;cursor:pointer;transition:all .2s}
 .mode-toggle button.on{background:rgba(245,197,66,.16);border-color:#F5C542;color:#F5C542}
-.sb-locate{display:block;width:100%;margin-top:10px;background:none;border:0;color:rgba(255,255,255,.85);font-family:inherit;font-size:12.5px;font-weight:500;text-align:center;cursor:pointer;padding:2px 0}
-.sb-locate:hover{color:#fff;text-decoration:underline}
 .walk-tag{background:rgba(255,255,255,.1)!important}
 .walk-tag.drive{border-color:#E0603F;color:#F2A08A}
 .sb-stops{flex:1;overflow-y:auto;padding:10px 14px 12px;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.25) transparent}
@@ -212,8 +210,7 @@ body.map-mode .tour-account{right:436px}
 .tour-library li button{width:100%;text-align:left;overflow-wrap:anywhere}
 .tour-library li button[aria-current="true"]{background:#4a2c45}
 .tour-library button span{display:block;font-size:11px;opacity:.76;margin-top:4px}
-.tour-status{align-self:stretch;margin:0;padding:7px 12px;border-radius:12px;background:#211820;color:#fff;font-size:13px;overflow-wrap:anywhere}
-.tour-status[data-error="true"]{background:#561f2d}
+.tour-status{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .map-empty{position:absolute;top:46%;left:clamp(16px,10vw,13vw);max-width:220px;padding:12px;border-radius:14px;color:#fff;background:#211820}
 .trip-options{padding:12px 0;color:#f8eaf2;font-size:13px;overflow-wrap:anywhere}
 .trip-options section{padding:9px 0;border-top:1px solid #ffffff26}
@@ -331,7 +328,6 @@ body:not(.map-mode) .trip-history{display:none}
         <button type="button" class="on" data-m="walk" aria-pressed="true">Đi bộ</button>
         <button type="button" data-m="drive" aria-pressed="false">Đi xe</button>
       </div>
-      <button type="button" class="sb-locate" id="btnLocate" hidden>Dùng vị trí của tôi</button>
     </div>
     <div class="sb-stops">
       <div id="sbStops"></div>

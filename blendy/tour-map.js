@@ -9,6 +9,7 @@ window.foodtourMap = (() => {
   let mapbox = false;
   let styleReady = false;
   let layer;
+  let leafletRoute;
   let pins = new Map();
   let routeRequest;
   let userPoint;
@@ -139,7 +140,14 @@ window.foodtourMap = (() => {
       drawRoute();
     } else {
       map.invalidateSize();
-      if (points.length > 1 && mapped.length === stops.length) L.polyline(points, { color: "#FFDA66", dashArray: "6 7" }).addTo(layer);
+      leafletRoute = undefined;
+      if (points.length > 1 && mapped.length === stops.length) {
+        leafletRoute = L.polyline(points, {
+          color: mode === "drive" ? "#67B7FF" : "#FFDA66",
+          dashArray: mode === "drive" ? null : "6 7",
+          weight: 4,
+        }).addTo(layer);
+      }
       if (points.length) map.fitBounds(points, { padding: [50, 50], maxZoom: 16 });
     }
     return mapped.length > 0;
@@ -164,9 +172,8 @@ window.foodtourMap = (() => {
     url.searchParams.set("api", "1");
     url.searchParams.set("travelmode", mode === "drive" ? "driving" : "walking");
     url.searchParams.set("destination", points.at(-1).join(","));
-    const origin = userPoint ?? (points.length > 1 ? points[0] : null);
-    if (origin) url.searchParams.set("origin", origin.join(","));
-    const waypoints = points.slice(userPoint ? 0 : 1, -1);
+    if (userPoint) url.searchParams.set("origin", userPoint.join(","));
+    const waypoints = points.slice(0, -1);
     if (waypoints.length) url.searchParams.set("waypoints", waypoints.map((point) => point.join(",")).join("|"));
     return url.toString();
   }
@@ -175,6 +182,9 @@ window.foodtourMap = (() => {
     if (mode === next) return;
     mode = next;
     if (mapbox) drawRoute();
+    else if (leafletRoute) {
+      leafletRoute.setStyle({ color: mode === "drive" ? "#67B7FF" : "#FFDA66", dashArray: mode === "drive" ? null : "6 7" });
+    }
   }
 
   function setLocation(point) {
@@ -182,5 +192,5 @@ window.foodtourMap = (() => {
     render(stops);
   }
 
-  return { render, focus, mapsLink, setMode, setLocation, hasPoint };
+  return { render, focus, mapsLink, setMode, setLocation, hasPoint, getMode: () => mode };
 })();
