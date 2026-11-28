@@ -183,3 +183,4 @@ Ca `FT15` minh họa chờ hết mưa mới khởi hành. Ca `FT22` kiểm khả
 |---|---|---|
 | 28/11/2026, 14:52 | Thêm cột request AI/task thành công vào slide và báo cáo chi phí | Làm rõ mẫu số của phép tính bằng 75 lượt gọi model, 50 phiên và tỷ lệ đạt 30/30 của lượt 2. |
 | 28/11/2026 | Hiển thị ghim quán tìm được và nhận món chỉ định theo bữa | Kết quả tìm quán có nút lên lịch. Planner kiểm riêng món, giờ và giá theo bữa trước khi trả lịch. |
+| 28/11/2026 | Xếp lịch theo khoảng giá và hiện trạng thái xử lý | Planner cộng giá trung bình từng quán để so mức chi dự kiến và hiển thị khoảng giá. Yêu cầu có trần chi kiểm bằng cận trên. |

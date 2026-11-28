@@ -79,6 +79,10 @@ body.mobile .arrow svg{width:24px;height:24px}
 .prompt-go:hover:not(:disabled){filter:brightness(1.15)}
 .prompt-go:active:not(:disabled){transform:scale(.94)}
 .prompt-go:disabled{opacity:.55;cursor:default}
+.tour-loading:not([hidden]){display:flex;align-items:center;align-self:flex-start;gap:8px;margin:0;padding:8px 14px;border:1px solid #79576d;border-radius:999px;background:#31202e;color:#fff5ea;font-size:14px;font-weight:650;box-shadow:0 3px 10px #21182030}
+.tour-loading::before{content:"";width:12px;height:12px;border:2px solid #e4abce66;border-top-color:#ffe3a2;border-radius:50%;animation:tour-loading-spin .8s linear infinite}
+@keyframes tour-loading-spin{to{transform:rotate(1turn)}}
+@media (prefers-reduced-motion:reduce){.tour-loading::before{animation:none}}
 body.map-mode .chips{display:none}
 body.map-mode .prompt-tools{justify-content:flex-start}
 body.map-mode .prompt-wrap{left:24px;transform:none;bottom:24px;width:min(420px,calc(100vw - 480px));align-items:stretch}
@@ -343,6 +347,7 @@ body:not(.map-mode) .trip-history{display:none}
   <div id="tripHistory" class="trip-history" role="log" aria-label="Tin nhắn gần đây" aria-live="polite" hidden>
     <ol id="turnHistory"></ol>
   </div>
+  <p id="tourLoading" class="tour-loading" role="status" hidden>Đang xử lý yêu cầu…</p>
   <form class="prompt-bar" id="promptForm">
     <span class="prompt-icon" aria-hidden="true">🍜</span>
     <input id="promptInput" type="text" aria-label="Yêu cầu lịch ăn uống"

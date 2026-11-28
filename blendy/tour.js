@@ -114,7 +114,7 @@ function setMapMode(show) {
 
 function prices(range, price) {
   if (Array.isArray(range)) {
-    return range[0] === range[1] ? money.format(range[0]) : range.map((value) => money.format(value)).join("–");
+    return range[0] === range[1] ? "khoảng " + money.format(range[0]) : range.map((value) => money.format(value)).join("–");
   }
   return price == null ? "" : money.format(price);
 }
@@ -226,7 +226,9 @@ function describe(content) {
     .replace(/^CSV (chưa có|có) /u, "Danh mục quán $1 ")
     .replace(/^Chế độ này hỗ trợ lập lịch tham khảo ở Hà Nội\.$/u, "Mình hỗ trợ xếp lịch ăn uống ở Hà Nội.");
   const headline = message || (reply.trip_state === "de_xuat" ? "Đã xếp phương án đề xuất." : outcomes[reply.status]);
-  return [headline, reply.assumption_notice, ...(reply.next_steps ?? [])].filter(Boolean).join(" ") || content;
+  const total = reply.itinerary?.length && prices(reply.total_price_range_vnd);
+  const priceNote = total ? `Tiền món dự kiến ${total}.` : "";
+  return [headline, priceNote, reply.budget_notice, reply.assumption_notice, ...(reply.next_steps ?? [])].filter(Boolean).join(" ") || content;
 }
 
 function renderTurnStatus(record, saved) {
@@ -283,8 +285,9 @@ function renderOptions(record) {
     const area = plan.search_area?.venue_area;
     const heading = area ? "Phương án " + number + " · " + area : "Phương án " + number;
     section.append(element("h3", heading),
-      element("p", prices(plan.total_price_range_vnd, plan.total_price_vnd)), meals,
-      command("Chọn lịch " + number, "Chọn lịch " + number));
+      element("p", prices(plan.total_price_range_vnd, plan.total_price_vnd)));
+    if (plan.budget_notice) section.append(element("p", plan.budget_notice));
+    section.append(meals, command("Chọn lịch " + number, "Chọn lịch " + number));
     ui.tripOptions.append(section);
   }
   if (record?.suggestion) {
@@ -361,6 +364,7 @@ function renderActive() {
   if (discovery) summary = discovery.search_headline || discovery.message;
   else if (plan?.status === "lich_hop_le") summary = "Lịch từ danh mục mẫu";
   else if (plan?.status === "da_hoan_tat") summary = plan.message;
+  else if (plan?.budget_notice) summary = plan.budget_notice;
   else if (!plan) {
     const last = chat?.messages.at(-1);
     if (last?.role === "assistant") summary = describe(last.content);
@@ -444,13 +448,17 @@ async function loadList(isCurrent, offset = 0) {
 
 async function sendTurn(text, isCurrent) {
   if (!text) return;
-  status("Đang xử lý yêu cầu…");
+  ui.tourLoading.hidden = false;
   let result;
-  if (chat) {
-    result = await request("/" + chat.id + "/turns", { request: text, revision: chat.revision });
-  } else {
-    if (createAttempt?.request !== text) createAttempt = { request: text, id: crypto.randomUUID() };
-    result = await request("", createAttempt);
+  try {
+    if (chat) {
+      result = await request("/" + chat.id + "/turns", { request: text, revision: chat.revision });
+    } else {
+      if (createAttempt?.request !== text) createAttempt = { request: text, id: crypto.randomUUID() };
+      result = await request("", createAttempt);
+    }
+  } finally {
+    if (isCurrent()) ui.tourLoading.hidden = true;
   }
   if (!isCurrent()) return;
   showChat(result.chat, { saved: true });
@@ -488,6 +496,7 @@ function showSession(next) {
   authGeneration += 1;
   signingIn = false;
   busy = false;
+  ui.tourLoading.hidden = true;
   status();
   ui.signIn.hidden = Boolean(session);
   ui.signOut.hidden = ui.btnLibrary.hidden = !session;
