@@ -195,6 +195,8 @@ function renderTurnStatus(record, saved) {
     status("Bạn có muốn hủy lịch đang dùng? Lịch sử chat vẫn được lưu.");
   } else if (reply?.status === "da_huy_lich") {
     status(describe(last.content));
+  } else if (reply?.status === "da_tim_quan") {
+    status(describe(last.content));
   } else if ((reply?.appointment || reply?.delay || reply?.backup) && record.options.length) {
     status(reply.message);
   } else if (reply?.status === "khong_co_tuyen_ngan_hon") {

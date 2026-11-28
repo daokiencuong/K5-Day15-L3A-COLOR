@@ -246,6 +246,9 @@ body:not(.map-mode) .trip-history{display:none}
 .nearby-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end}
 .nearby-form label{display:grid;gap:5px;font-size:13px}
 .nearby-keyword{grid-column:1/-1}
+.nearby-scope{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:0;margin:0;border:0;min-width:0}
+.nearby-scope label{min-width:0}
+.nearby-note{grid-column:1/-1;margin:0;color:#dccbd8;font-size:12px}
 .nearby-form input,.nearby-form select{width:100%;min-width:0;min-height:42px;padding:8px 10px;border:1px solid #79576d;border-radius:10px;background:#31202e;color:inherit;font:inherit;font-size:16px;color-scheme:dark}
 .nearby-form input::placeholder{color:#dccbd8}
 .nearby-actions{grid-column:1/-1;display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap}
@@ -353,13 +356,29 @@ body:not(.map-mode) .trip-history{display:none}
 
 <dialog class="nearby-dialog" id="nearby" aria-labelledby="nearbyTitle">
   <div class="nearby-head">
-    <h2 id="nearbyTitle">Tìm quán gần đây</h2>
+    <h2 id="nearbyTitle">Tìm quán ở Hà Nội</h2>
     <button type="button" class="nearby-close" id="closeNearby" aria-label="Đóng tìm quán" autofocus>×</button>
   </div>
   <form class="nearby-form" id="nearbyForm">
     <label class="nearby-keyword">Tên quán hoặc món
-      <input type="search" id="nearbyKeyword" maxlength="100" placeholder="Ví dụ: bún chả">
+      <input type="search" id="nearbyKeyword" maxlength="100" placeholder="Ví dụ: phở, cơm tấm">
     </label>
+    <label class="nearby-keyword">Cách tìm
+      <select id="nearbyMode">
+        <option value="area">Theo quận hoặc phường</option>
+        <option value="radius">Quanh một điểm</option>
+      </select>
+    </label>
+    <fieldset class="nearby-scope" id="nearbyAreaFields" aria-label="Khu vực tìm">
+      <label>Quận, huyện theo địa chỉ cũ
+        <select id="nearbyDistrict"><option value="">Tất cả quận, huyện</option></select>
+      </label>
+      <label>Phường
+        <select id="nearbyWard"><option value="">Tất cả phường</option></select>
+      </label>
+      <p class="nearby-note">Có thể chọn riêng quận, huyện hoặc phường.</p>
+    </fieldset>
+    <fieldset class="nearby-scope" id="nearbyRadiusFields" aria-label="Tìm trong bán kính" hidden disabled>
     <label>Tìm quanh
       <input type="text" id="nearbyOrigin" value="Hồ Hoàn Kiếm" list="nearbyPlaces" maxlength="160" required>
     </label>
@@ -378,8 +397,9 @@ body:not(.map-mode) .trip-history{display:none}
         <option value="10000">10 km</option>
       </select>
     </label>
+    </fieldset>
     <div class="nearby-actions">
-      <button type="button" class="chip" id="nearbyLocation">Dùng vị trí của tôi</button>
+      <button type="button" class="chip" id="nearbyLocation" hidden>Dùng vị trí của tôi</button>
       <button type="submit" class="chip nearby-submit" id="nearbySearch">Tìm quán</button>
     </div>
   </form>

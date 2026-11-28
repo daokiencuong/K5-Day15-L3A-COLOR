@@ -172,6 +172,7 @@ Ca `FT15` minh họa chờ hết mưa mới khởi hành. Ca `FT22` kiểm khả
 | 28/11/2026, sau CP2 | Bỏ dòng mô tả nguồn ở lịch đã lưu | Khung lịch hiển thị các bữa, giá và thời gian đi bộ. Chat giữ thông báo về lịch và nguyên nhân khi chưa xếp được. |
 | 28/11/2026, sau CP2 | Chỉnh thanh nhập và các nút tài khoản | Dấu focus ôm quanh thanh nhập. Các nút gợi ý, gửi và tài khoản dễ phân biệt trên nền sáng và màn hình nhỏ. |
 | 28/11/2026, sau CP2 | Tìm quán trong bán kính trên web | Khách lọc theo từ khóa và khoảng cách đường chim bay, mở chi tiết quán và chỉ đường qua Google Maps. |
+| 28/11/2026, sau CP2 | Tìm theo quận và phường, nhận yêu cầu viết tắt và ăn chay | Nhận tên món kèm khu vực hoặc tên khu vực một mình. Lọc quán theo nhãn chay, hỏi rõ nguyên liệu khi khách nhắc dị ứng. Khi có lịch phù hợp với các điều kiện khác, báo mức ngân sách còn thiếu trước khi đề xuất tăng. |
 
 **Sau CP4 (đến 23:59 Thứ Bảy 28/11)** (sửa theo góp ý — không sửa chuẩn "đạt", câu thử, số bằng chứng, kết quả các lượt đã chạy)
 

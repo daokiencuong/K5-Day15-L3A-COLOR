@@ -25,6 +25,14 @@ HANOI_WARDS = (
     "Tây Tựu", "Phú Diễn", "Xuân Phương", "Tây Mỗ", "Đại Mỗ", "Thanh Liệt", "Kiến Hưng", "Hà Đông",
     "Yên Nghĩa", "Phú Lương", "Sơn Tây", "Tùng Thiện", "Dương Nội", "Chương Mỹ",
 )
+# District-level names still found in addresses predating the July 2025 reorganization.
+HANOI_DISTRICTS = (
+    "Ba Đình", "Bắc Từ Liêm", "Cầu Giấy", "Đống Đa", "Hà Đông", "Hai Bà Trưng",
+    "Hoàn Kiếm", "Hoàng Mai", "Long Biên", "Nam Từ Liêm", "Tây Hồ", "Thanh Xuân",
+    "Ba Vì", "Chương Mỹ", "Đan Phượng", "Đông Anh", "Gia Lâm", "Hoài Đức", "Mê Linh",
+    "Mỹ Đức", "Phú Xuyên", "Phúc Thọ", "Quốc Oai", "Sóc Sơn", "Thạch Thất", "Thanh Oai",
+    "Thanh Trì", "Thường Tín", "Ứng Hòa", "Sơn Tây",
+)
 AMBIGUOUS_WARD_LABELS = {
     "ba dinh", "hoan kiem", "tay ho", "long bien", "cau giay", "dong da", "hai ba trung",
     "hoang mai", "thanh xuan", "ha dong", "son tay", "chuong my", "tu liem",
@@ -46,6 +54,23 @@ def venue_area_key(name):
 
 
 WARD_NAMES = {place_key(name): name for name in HANOI_WARDS}
+DISTRICT_NAMES = {place_key(name): name for name in HANOI_DISTRICTS}
+LOCALITY_PATTERN = "|".join(map(re.escape, sorted(WARD_NAMES.keys() | DISTRICT_NAMES.keys(), key=lambda key: (-len(key), key))))
+
+
+def hanoi_scope(value):
+    key = place_key(value)
+    name = venue_area_key(key)
+    if key.startswith(("xa ", "thi tran ")):
+        return None
+    if key.startswith("phuong "):
+        return f"Phường {WARD_NAMES[name]}" if name in WARD_NAMES else None
+    if name in DISTRICT_NAMES:
+        district_type = "Thị xã" if name == "son tay" else "Quận" if DISTRICT_NAMES[name] in HANOI_DISTRICTS[:12] else "Huyện"
+        return f"{district_type} {DISTRICT_NAMES[name]}"
+    if key in WARD_NAMES:
+        return f"Phường {WARD_NAMES[key]}"
+    return None
 
 
 def hanoi_ward_name(name):
@@ -77,9 +102,17 @@ def address_area(address, area_key):
 
 def address_ward(address):
     areas = hanoi_address_areas(address)
+    for area in reversed(areas):
+        if place_key(area).startswith("phuong "):
+            return hanoi_ward_name(area)
     if areas and place_key(areas[-1]) not in AMBIGUOUS_WARD_LABELS:
         return hanoi_ward_name(areas[-1])
     return None
+
+
+def address_district(address, district):
+    return next((area for area in hanoi_address_areas(address)
+                 if not place_key(area).startswith(("phuong ", "xa ")) and venue_area_key(area) == district), None)
 
 
 def resolve_place(name, listings):
@@ -124,7 +157,7 @@ def literal_area(request, *, venue_area=None):
         if center:
             fields["area_center"] = center[1].strip()
     area_boundary = r"(?=\s*(?:[,;.!?]|\s+(?:ngay|vao ngay|voi|ngan sach|di bo|xuat phat|uu tien|thoi|ban kinh)\b|$))"
-    scopes = r"\b(?:khu vuc\s+(?:(?:sang|thanh)\s+)?|(?=phuong\s+(?!an\b)))(.+?)"
+    scopes = r"\b(?:khu vuc\s+(?:(?:sang|thanh)\s+)?|(?=phuong\s+(?!an\b)|quan\s+(?:" + LOCALITY_PATTERN + r")\b|huyen\s+|thi xa\s+))(.+?)"
     for area in re.finditer(scopes + area_boundary, text):
         before = text[:area.start()]
         if re.search(
@@ -137,8 +170,9 @@ def literal_area(request, *, venue_area=None):
         ward = hanoi_ward_name(name) if key.startswith("phuong ") else None
         if re.search(r"\bquanh\s*$", before) and (mentions_radius or not ward):
             continue
-        if ward:
-            fields["venue_area"] = f"Phường {ward}"
+        if scope := hanoi_scope(name):
+            # Preserve familiar unqualified district labels in explicit "khu vực" requests.
+            fields["venue_area"] = name if not key.startswith(("phuong ", "quan ", "huyen ", "thi xa ")) and not ward and venue_area else scope
             break
         if not venue_area and venue_area_key(name) not in {"", "ha noi", "thanh pho ha noi"}:
             fields["venue_area"] = name

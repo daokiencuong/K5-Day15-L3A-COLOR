@@ -14,14 +14,16 @@ from urllib.parse import parse_qs, unquote_plus, urlsplit
 from embeddings import MODEL, relevance
 from foodtour import WINDOWS, clock, minutes, normalized
 from geo import (
-    COORDINATES, HANOI_WARDS, address_area, address_ward, distance_m, distance_to_segment_m, hanoi_ward_name,
-    is_ward_scope, literal_area, place_key, resolve_place, venue_area_key, within_catalog_area,
+    COORDINATES, DISTRICT_NAMES, HANOI_WARDS, address_area, address_district, address_ward, distance_m, distance_to_segment_m,
+    hanoi_ward_name, is_ward_scope, literal_area, place_key, resolve_place, venue_area_key, within_catalog_area,
 )
 
 
 FIELDS = {"name", "price_range", "category", "address", "latitude", "longitude", "google_rating",
           "google_review_count", "opening_time", "closing_time", "operating_days"}
 SHORTLIST_SIZE = 12
+VEGAN_CATEGORIES = {"thuan chay", "vegan", "nha hang thuan chay", "mon thuan chay"}
+VEGETARIAN_CATEGORIES = VEGAN_CATEGORIES | {"chay", "mon chay", "do chay", "nha hang chay", "quan chay", "vegetarian"}
 
 
 def read_csv(path):
@@ -75,7 +77,7 @@ def as_venue(row):
             "rating": rating, "review_count": reviews, "ward": ward}
 
 
-def nearby_listings(rows, origin, radius_m, keyword):
+def nearby_listings(rows, origin, radius_m, keyword, *, district=None, ward=None, resolve_venue=False):
     listings = []
     for row in rows:
         point = listing_point(row)
@@ -87,6 +89,12 @@ def nearby_listings(rows, origin, radius_m, keyword):
                 "row": row,
             })
     center = resolve_place(origin, listings) if isinstance(origin, str) else ("Vị trí của bạn", origin)
+    if origin is None:
+        center = (" · ".join(label for label in (district, ward) if label) or "Hà Nội", None)
+    exact = venue_matches(origin, listings) if resolve_venue and isinstance(origin, str) else []
+    if exact:
+        listings = exact
+        center = (exact[0]["venue"] if len(exact) == 1 else "Các chi nhánh tìm được", None)
     if center is None:
         raise ValueError("Chưa tìm được điểm tìm kiếm. Thử một địa danh gợi ý, tên quán có trong danh mục hoặc dùng vị trí của bạn.")
     label, point = center
@@ -94,16 +102,20 @@ def nearby_listings(rows, origin, radius_m, keyword):
     matches = []
     seen = set()
     for venue in listings:
-        distance = distance_m(point, venue["point"])
+        if district and not address_district(venue["address"], venue_area_key(district)):
+            continue
+        if ward and venue["ward"] != hanoi_ward_name(ward):
+            continue
+        distance = distance_m(point, venue["point"]) if point else None
         words = place_key(document(venue)).split()
-        if distance > radius_m or not all(any(word.startswith(term) for word in words) for term in terms):
+        if (distance is not None and distance > radius_m) or not all(any(word.startswith(term) for word in words) for term in terms):
             continue
         identity = (place_key(venue["venue"]), venue["point"])
         if identity in seen:
             continue
         seen.add(identity)
         matches.append((distance, venue))
-    matches.sort(key=lambda item: (item[0], item[1]["venue"]))
+    matches.sort(key=lambda item: (item[0] if item[0] is not None else 0, place_key(item[1]["venue"])))
     results = []
     for distance, venue in matches[:20]:
         row = venue["row"]
@@ -124,12 +136,15 @@ def nearby_listings(rows, origin, radius_m, keyword):
             pass
         results.append({
             "name": venue["venue"], "category": venue["category"], "address": venue["address"],
-            "coordinates": venue["point"], "distance_m": round(distance),
+            "coordinates": venue["point"], "distance_m": round(distance) if distance is not None else None,
             "price_range_vnd": listing_price(row), "hours": hours, "days": row["operating_days"] or None,
             "rating": rating if rating is not None and 1 <= rating <= 5 else None,
             "review_count": reviews if reviews is not None and reviews >= 0 else None,
         })
-    return {"center": label, "total": len(matches), "venues": results}
+    result = {"center": label, "total": len(matches), "venues": results}
+    if resolve_venue:
+        result.update(exact_match=bool(exact), center_coordinates=point)
+    return result
 
 
 def audit(rows):
@@ -214,7 +229,11 @@ def venue_matches(reference, listings):
                     reference = ""
         except ValueError:
             return []
-    name, separator, address = reference.partition(" tai ")
+    address_key = place_key(reference)
+    exact_address = [venue for venue in listings if address_key and place_key(venue["address"] or "") == address_key]
+    if exact_address and point is None:
+        return exact_address
+    name, separator, address = normalized(reference).partition(" tai ")
     if not separator:
         name, separator, address = reference.partition(",")
     key = place_key(name)
@@ -255,8 +274,8 @@ def plan_listings(query, rows, request, progress=None):
             raise ValueError
     except (KeyError, TypeError, ValueError):
         return result("can_lam_ro", "Cần ngày đi, ngân sách dương và khung giờ hợp lệ.")
-    if query.get("unmapped_required_items") or query.get("required_items") or query.get("vegetarian_only"):
-        return result("thieu_du_lieu", "Danh mục quán chưa có thực đơn, giờ bán từng món hoặc thông tin xác nhận suất ăn chay.")
+    if query.get("unmapped_required_items") or query.get("required_items"):
+        return result("thieu_du_lieu", "Danh mục quán chưa có thực đơn hoặc giờ bán từng món để xác nhận món bắt buộc.")
     if query.get("avoid_rain") or query.get("avoid_congestion") or query.get("travel_mode", "walk") != "walk":
         return result("thieu_du_lieu", "Chế độ quán thật chưa có dự báo mưa và giao thông theo tuyến.")
     explicit_area, mentions_radius = (
@@ -310,21 +329,44 @@ def plan_listings(query, rows, request, progress=None):
             )
     elif name:
         key = venue_area_key(name)
-        matches = [(venue, label) for venue in listings if key and (label := address_area(venue["address"], key))]
+        match_area = address_district if key in DISTRICT_NAMES else address_area
+        matches = [(venue, label) for venue in listings if key and (label := match_area(venue["address"], key))]
         if not matches:
             return result("thieu_du_lieu", f"Chưa có địa chỉ quán được xác nhận ở khu vực {name}.")
         listings = [venue for venue, _ in matches]
         search_area = {"kind": "address_area", "venue_area": matches[0][1]}
+        venue_count = len({venue["venue"] for venue in listings})
+        if venue_count < len(slots):
+            return result("thieu_du_lieu",
+                          f"Danh mục có {venue_count} quán đủ dữ liệu ở khu vực {name}, cần {len(slots)} quán để xếp các bữa. "
+                          "Bạn có thể mở rộng khu vực hoặc giảm số bữa.", search_area=search_area)
 
-    default_start = f"Phường {ward}" if ward else "O"
-    origin = resolve_place(query.get("start_point") or query.get("area_center") or default_start, all_venues)
+    if query.get("vegetarian_only"):
+        categories = VEGAN_CATEGORIES if query.get("vegan_only") else VEGETARIAN_CATEGORIES
+        diet = "thuần chay" if query.get("vegan_only") else "chay"
+        listings = [venue for venue in listings if place_key(venue["category"]) in categories]
+        venue_count = len({venue["venue"] for venue in listings})
+        if venue_count < len(slots):
+            return result("thieu_du_lieu",
+                          f"Có {venue_count} quán được phân loại {diet} trong khu vực, cần {len(slots)} quán để xếp các bữa. Bạn có thể mở rộng khu vực hoặc giảm số bữa.",
+                          search_area=search_area)
+
+    start_point = query.get("start_point") or query.get("area_center")
+    if start_point:
+        origin = resolve_place(start_point, all_venues)
+    elif search_area:
+        latitudes, longitudes = zip(*(venue["point"] for venue in listings))
+        label = search_area["venue_area"]
+        origin = (f"Tâm tọa độ các quán tại {label}", (sum(latitudes) / len(latitudes), sum(longitudes) / len(longitudes)))
+    else:
+        origin = resolve_place("O", all_venues)
     destination = resolve_place(query["end_point"], all_venues) if query.get("end_point") else None
     center = resolve_place(query["area_center"], all_venues) if query.get("area_center") else None
     if not origin or (query.get("end_point") and not destination) or (query.get("area_center") and not center):
         return result("can_lam_ro", "Chưa xác định được địa điểm. Hãy nhập tên địa điểm có trong danh mục hoặc tọa độ vĩ độ, kinh độ.")
     venues = [venue for venue in listings if venue["rating"] >= query.get("min_rating", 1)
               and venue["review_count"] >= query.get("min_review_count", 0)
-              and venue["price_range_vnd"][1] <= query.get("max_item_price_vnd", budget)
+              and ("max_item_price_vnd" not in query or venue["price_range_vnd"][1] <= query["max_item_price_vnd"])
               and venue["venue"] not in progress.get("excluded", ())]
     area_distances = {}
     if radius is not None:
@@ -362,15 +404,19 @@ def plan_listings(query, rows, request, progress=None):
 
     best_match = None
     closest = []
+    minimum_over_budget = None
     for selection in product(*candidates):
         signature = tuple(venue["venue"] for venue in selection)
         if len(set(signature)) != len(slots):
             continue
         upper = sum(venue["price_range_vnd"][1] for venue in selection)
-        if upper > budget:
+        if upper > budget and minimum_over_budget is not None and upper >= minimum_over_budget:
             continue
         scheduled = schedule(slots, selection, query, begins, ends, origin[1], destination[1] if destination else None, progress)
         if scheduled:
+            if upper > budget:
+                minimum_over_budget = upper
+                continue
             itinerary, final_walk, arrival = scheduled
             if radius is not None:
                 for leg, venue in zip(itinerary, selection):
@@ -384,13 +430,22 @@ def plan_listings(query, rows, request, progress=None):
             closest.append(choice)
             closest = sorted(closest, key=lambda option: (option[0][1], option[0][0], option[0][2:]))[:2]
     if best_match is None:
+        if minimum_over_budget is not None:
+            limit = f"{budget:,}".replace(",", ".")
+            needed = f"{minimum_over_budget:,}".replace(",", ".")
+            return result("khong_tim_duoc_lich_tham_khao",
+                          f"Ngân sách {limit} đồng chưa đủ. Phương án rẻ nhất tìm được theo các điều kiện còn lại cần dự trù {needed} đồng. Bạn có thể tăng ngân sách hoặc giảm số bữa.",
+                          search_area=search_area, reason_codes=["ngan_sach"],
+                          budget_shortfall={"limit_vnd": budget, "minimum_vnd": minimum_over_budget})
         return result("khong_tim_duoc_lich_tham_khao", "Chưa tìm được lịch thỏa khu vực, giờ và ngân sách đã chọn.", search_area=search_area)
 
     def render(choice, objective):
         (_, walk, upper, _), itinerary, final_walk, arrival = choice
         lower = sum(item["price_range_vnd"][0] for item in itinerary)
         end_leg = {"destination": destination[0], "walk_estimate_min": final_walk, "arrival_time_estimate": clock(arrival)} if destination else None
-        return result("lich_tham_khao", "Mình đã tìm được lịch ăn phù hợp.",
+        message = (f"Mình đã xếp lịch ở các quán được phân loại {diet}. Hãy hỏi quán về món cụ thể bạn muốn ăn."
+                   if query.get("vegetarian_only") else "Mình đã tìm được lịch ăn phù hợp.")
+        return result("lich_tham_khao", message,
                       itinerary=itinerary, total_price_range_vnd=[lower, upper], total_walk_estimate_min=walk,
                       start_point=origin[0], start_coordinates=list(origin[1]), end_leg=end_leg, search_area=search_area,
                       weather_status="unknown", traffic_status="unknown",

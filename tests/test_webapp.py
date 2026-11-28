@@ -671,6 +671,88 @@ class WebChatChecks(unittest.TestCase):
         self.assertEqual(self.call("POST", body={"origin": [0, 0]}, token=None, base=url)[0], 400)
         self.assertEqual(self.call("POST", body={}, token=None, base=url)[0], 503)
 
+    def test_area_filters_distinguish_legacy_district_and_current_ward(self):
+        status, areas = self.call(token=None, base="/api/venues/areas")
+        self.assertEqual(status, 200)
+        self.assertEqual((len(areas["districts"]), len(areas["wards"])), (30, 51))
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "places.csv"
+            data = [
+                {**self.catalog[0], "name": "Phở mẫu", "address": "10 Phố Mẫu, Quận Cầu Giấy, Hà Nội"},
+                {**self.catalog[1], "name": "Cơm tấm mẫu", "address": "20 Phố Mẫu, Phường Lĩnh Nam, Hà Nội"},
+                {**self.catalog[2], "name": "Quán khác", "address": "30 Phố Mẫu, Phường Cầu Giấy, Hà Nội"},
+            ]
+            with path.open("w", encoding="utf-8", newline="") as streamline:
+                writer = csv.DictWriter(streamline, fieldnames=data[0].keys())
+                writer.writeheader()
+                writer.writerows(data)
+            with patch.dict("os.environ", {"FOODTOUR_CSV": str(path)}):
+                result = self.call("POST", body={"mode": "area", "district": "Quận Cầu Giấy"},
+                                   token=None, base="/api/venues/nearby")[1]
+                self.assertEqual([(v["name"], v["distance_m"]) for v in result["venues"]], [("Phở mẫu", None)])
+                response = self.create("phở cầu giấy")[1]["chat"]
+                self.assertEqual(json.loads(response["messages"][-1]["content"])["status"], "da_tim_quan")
+                response = self.turn(1, "cơm tấm linh nam")[1]["chat"]
+                self.assertIn("Cơm tấm mẫu", json.loads(response["messages"][-1]["content"])["message"])
+                for venue in self.catalog:
+                    venue["address"] += ", Phường Lĩnh Nam, Hà Nội"
+                response = self.turn(2, "lên lịch")[1]["chat"]
+                self.assertEqual(response["active"]["search_area"]["venue_area"], "Phường Lĩnh Nam")
+                found = json.loads(self.turn(3, "Tôi muốn ăn ở Cơm tấm mẫu")[1]["chat"]["messages"][-1]["content"])
+                self.assertEqual(found["status"], "da_tim_quan")
+                self.assertIn("20 Phố Mẫu", found["message"])
+                near = json.loads(self.turn(4, "Tôi muốn ăn ở Hồ Hoàn Kiếm")[1]["chat"]["messages"][-1]["content"])
+                self.assertEqual(near["status"], "da_tim_quan")
+                self.assertIn("2 km", near["message"])
+                unclear = json.loads(self.turn(5, "Tôi muốn ăn ở địa điểm này")[1]["chat"]["messages"][-1]["content"])
+                self.assertEqual(unclear["status"], "can_lam_ro")
+                self.assertIn("tên quán, địa chỉ", unclear["message"])
+                exact_budget = json.loads(self.turn(6, "Tôi muốn ăn ở Cơm tấm mẫu với 50k")[1]["chat"]["messages"][-1]["content"])
+                self.assertIn("vượt ngân sách 50.000 đồng", exact_budget["message"])
+                local_budget = json.loads(self.turn(7, "Lên lịch ở Hồ Hoàn Kiếm với ngân sách 100k")[1]["chat"]["messages"][-1]["content"])
+                self.assertEqual(local_budget["budget_shortfall"]["limit_vnd"], 100000)
+                self.assertNotIn("500.000", local_budget.get("assumption_notice", ""))
+
+    def test_bare_area_reports_missing_data_instead_of_rejecting_topic(self):
+        with patch("webapp.has_catalog", return_value=True), patch("agent.call_model", side_effect=AssertionError("known area is literal")):
+            response = self.create("Hà Đông")[1]["chat"]
+        result = json.loads(response["messages"][-1]["content"])
+        self.assertEqual(result["status"], "thieu_du_lieu")
+        self.assertIn("Hà Đông", result["message"])
+
+    def test_insufficient_budget_reports_amount_and_keeps_itinerary_empty(self):
+        response = self.create(REQUEST.replace("350.000", "100.000"))[1]["chat"]
+        result = json.loads(response["messages"][-1]["content"])
+        self.assertEqual(result["reason_codes"], ["ngan_sach"])
+        self.assertEqual(result["budget_shortfall"], {"limit_vnd": 100000, "minimum_vnd": 240000})
+        self.assertIn("Ngân sách 100.000 đồng chưa đủ", result["message"])
+        self.assertIsNone(response["active"])
+        self.assertEqual(response["suggestion"]["to"], 240000)
+
+    def test_budget_only_followup_can_retry_an_unconfirmed_itinerary(self):
+        with patch("webapp.has_catalog", return_value=True):
+            response = self.create("Lên lịch 100k")[1]["chat"]
+            result = json.loads(response["messages"][-1]["content"])
+            self.assertEqual(result["budget_shortfall"]["limit_vnd"], 100000)
+            response = self.turn(1, "Tôi có 300k")[1]["chat"]
+            self.assertEqual(response["active"]["budget_remaining_vnd"], 300000)
+
+    def test_vegetarian_typo_and_allergy_are_handled_separately(self):
+        for venue in self.catalog[:3]:
+            venue["category"] = "Đồ chay"
+        with patch("webapp.has_catalog", return_value=True), patch("agent.call_model", side_effect=AssertionError("simple request is literal")):
+            response = self.create("Tôi muốn ăn chạy")[1]["chat"]
+            self.assertEqual({stop["category"] for stop in response["active"]["itinerary"]}, {"Đồ chay"})
+            unclear = json.loads(self.turn(1, "Tôi dị ứng món này")[1]["chat"]["messages"][-1]["content"])
+            self.assertEqual(unclear["status"], "can_lam_ro")
+            self.assertIn("nguyên liệu nào", unclear["message"])
+            confirmed = json.loads(self.turn(2, "Tôi dị ứng tôm")[1]["chat"]["messages"][-1]["content"])
+            self.assertEqual(confirmed["status"], "thieu_du_lieu")
+            self.assertEqual(confirmed["itinerary"], [])
+            vegan = json.loads(self.turn(3, "Tôi muốn ăn thuần chay")[1]["chat"]["messages"][-1]["content"])
+            self.assertEqual(vegan["status"], "thieu_du_lieu")
+            self.assertIn("0 quán được phân loại thuần chay", vegan["message"])
+
     def test_web_serves_team_tour_with_shared_chat_controls(self):
         connection = HTTPConnection("127.0.0.1", self.server.server_port, timeout=5)
         try:

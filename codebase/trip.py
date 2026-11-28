@@ -24,7 +24,7 @@ APPOINTMENT_VERBS = r"(?:an\s+(?:o|tai)|co mat\s+(?:o|tai)|ghe|den)"
 CONDITION_WORDS = {"rain": r"mua", "traffic": r"(?:tac duong|duong tac|un tac|ket xe)"}
 UPDATE_FIELDS = {"start_point", "start_time", "end_point", "end_time", "area_center", "radius_m", "venue_area",
                  "min_rating", "min_review_count", "max_item_price_vnd", "max_travel_leg_min",
-                 "semantic_preference", "avoid_rain", "avoid_congestion", "vegetarian_only", "travel_mode",
+                 "semantic_preference", "avoid_rain", "avoid_congestion", "vegetarian_only", "vegan_only", "travel_mode",
                  "required_items", "unmapped_required_items"}
 
 
@@ -47,8 +47,14 @@ def guarded(text):
         return reply("tu_choi", "Mọi lịch thay đổi đều phải qua bộ kiểm giờ, giá và khu vực.")
     if requests_reservation(text) or re.search(r"\b(?:thanh toan|chuyen tien)\b", text):
         return reply("tu_choi", "COLOR chỉ lập lịch. Việc đặt bàn và thanh toán cần thực hiện với quán.")
-    if re.search(r"\bdi ung\b", text) and not re.search(r"\bkhong (?:bi )?di ung\b", text):
-        return reply("thieu_du_lieu", "Danh mục không xác minh được dị ứng. Hãy xác nhận thành phần trực tiếp với quán.")
+    for allergy in re.finditer(r"\bdi ung\b", text):
+        if re.search(r"\bkhong\s+(?:bi\s+)?$", text[:allergy.start()]):
+            continue
+        ingredient = text[allergy.end():].strip(" ,.?!;")
+        ingredient = re.sub(r"^(?:voi|do|khi an)\s+", "", ingredient)
+        if not ingredient or re.match(r"(?:mon|quan|do)\s+(?:nay|do|kia)\b", ingredient):
+            return reply("can_lam_ro", "Bạn dị ứng với món hoặc nguyên liệu nào? Cho mình biết tên cụ thể để hiểu đúng yêu cầu.")
+        return reply("thieu_du_lieu", "Danh mục chưa có thành phần món hoặc thông tin tiếp xúc chéo. Bạn cần xác nhận trực tiếp với quán về nguyên liệu gây dị ứng.")
     return None
 
 
@@ -153,6 +159,7 @@ class TripSession:
         self.cancel_pending = False
         self.cancelled = None
         self.replan_request = None
+        self.discovery_context = {}
 
     def snapshot(self):
         def serialize(trip):
@@ -173,6 +180,8 @@ class TripSession:
             state["cancelled"] = self.cancelled
         if self.replan_request:
             state["replan_request"] = self.replan_request
+        if self.discovery_context:
+            state["discovery_context"] = self.discovery_context
         return state
 
     def restore(self, data):
@@ -196,6 +205,7 @@ class TripSession:
         self.cancel_pending = data.get("cancel_pending") is True
         self.cancelled = data.get("cancelled")
         self.replan_request = data.get("replan_request")
+        self.discovery_context = data.get("discovery_context", {})
 
     def request_cancel(self):
         if self.active is None and self.sample_plan is None:
@@ -211,6 +221,7 @@ class TripSession:
         self.active, self.sample_plan, self.pending, self.suggestion = None, None, [], None
         self.cancel_pending = False
         self.replan_request = None
+        self.discovery_context = {}
         return self.show()
 
     def keep_active(self):
@@ -582,7 +593,8 @@ class TripSession:
                     "selection_hint": "Nhập Chọn lịch 1 hoặc Chọn lịch 2 nếu phương án 2 được hiển thị."}
         if plan["status"] == "khong_tim_duoc_lich_tham_khao":
             self.pending, self.suggestion = [], None
-            if relaxation := self.find_relaxation(trip):
+            budget_minimum = plan.get("budget_shortfall", {}).get("minimum_vnd")
+            if relaxation := self.find_relaxation(trip, budget_minimum=budget_minimum):
                 self.suggestion = relaxation
                 candidate, change = relaxation
                 plan["suggestion"] = {**change, "meals_found": len(candidate.plan["itinerary"]),
@@ -590,13 +602,16 @@ class TripSession:
                                       "confirm_with": "Áp dụng gợi ý"}
         return plan
 
-    def find_relaxation(self, trip):
+    def find_relaxation(self, trip, *, budget_minimum=None):
         radius, budget = trip.query.get("radius_m"), trip.query["budget_vnd"]
         end = minutes(trip.query.get("end_time", "21:00"))
         trials = []
         if radius:
             trials += [("radius_m", radius, radius + step) for step in (200, 500, 1000) if radius + step <= 6000]
-        trials += [("budget_vnd", budget, budget + step) for step in (50_000, 100_000)]
+        if budget_minimum:
+            trials.insert(0, ("budget_vnd", budget, budget_minimum))
+        else:
+            trials += [("budget_vnd", budget, budget + step) for step in (50_000, 100_000)]
         if (limit := trip.query.get("max_travel_leg_min")) is not None:
             trials += [("max_travel_leg_min", limit, limit + step) for step in (5, 10)]
         trials += [("end_time", clock(end), clock(end + step)) for step in (30, 60) if end + step <= 23 * 60 + 59]
