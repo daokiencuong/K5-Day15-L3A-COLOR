@@ -72,7 +72,7 @@ OTHER_TASK = re.compile(
     r"giai\s+(?:giup\s+\w+\s+)?(?:bai tap|bai toan|phuong trinh)|viet chuong trinh|"
     r"bong da hom nay|gia co phieu|dich (?:doan|van ban))\b"
 )
-FOOD_NAME = r"(?:pho|bun|com|banh|mien|hu tieu|lau|chao|xoi|che|oc|nem|mi|do nuong|an (?:thuan )?chay|vegan)"
+FOOD_NAME = r"(?:pho|bun|com|banh|mien|hu tieu|lau|chao|xoi|che|oc|nem|mi|thit nuong|do nuong|an (?:thuan )?chay|vegan)"
 SHORT_FOOD_AREA = re.compile(
     rf"(?:(?:tim(?: quan)?|muon an|an)\s+)?(?P<food>{FOOD_NAME}(?: [a-z0-9]+)*?)\s+(?:(?:o|tai|quanh)\s+)?"
     rf"(?P<area>(?:(?:phuong|quan|huyen|thi xa)\s+)?(?:{LOCALITY_PATTERN}))(?:,? ha noi)?"
@@ -87,6 +87,50 @@ EAT_AT_PLACE = re.compile(r"(?:(?:toi|minh|em|tao) )?(?:(?:muon|dinh) )?(?:an|ti
 TRAILING_BUDGET = re.compile(
     rf"(?:^|[\s,;]+)(?:(?:voi(?: ngan sach)?|ngan sach(?: la)?|toi da|con)\s+)?(?P<amount>{MONEY_LITERAL})$"
 )
+MEAL_DISH_LABELS = {"sang": "breakfast", "trua": "lunch", "chieu": "snack", "nhe": "snack", "phu": "snack", "toi": "dinner"}
+MEAL_DISH_LABEL = re.compile(
+    rf"\b(?:bua\s+)?(?P<meal>sang|trua|chieu|nhe|phu|toi)"
+    rf"(?:\s*:\s*|\s+(?:(?:muon|phai|bat buoc)\s+)?an\s+|\s+(?={FOOD_NAME}\b))"
+)
+
+
+def meal_dish_requests(request):
+    original = unicodedata.normalize("NFC", request)
+    text = normalized(original)
+    markers = [match for match in MEAL_DISH_LABEL.finditer(text)
+               if original[match.start("meal"):match.end("meal")].lower() != "tôi"]
+    requirements, other = {}, []
+    cursor = 0
+    for index, marker in enumerate(markers):
+        end = markers[index + 1].start() if index + 1 < len(markers) else len(text)
+        separator = re.search(
+            rf"[,;.!?\n]|\b(?:voi\s+(?={MONEY_LITERAL})|(?:voi\s+)?ngan sach|moi\s+bua|"
+            r"vao ngay|di bo|bat dau|ket thuc|tranh mua|toi da)\b", text[marker.end():end],
+        )
+        if separator:
+            end = marker.end() + separator.start()
+        dish = original[marker.end():end].strip()
+        if dish:
+            slot = MEAL_DISH_LABELS[marker["meal"]]
+            if slot in requirements and normalized(dish) != normalized(requirements[slot]):
+                return {}, "", slot
+            requirements[slot] = dish
+            other.append(text[cursor:marker.start()])
+            cursor = end
+    other.append(text[cursor:])
+    return requirements, " ".join(other), None
+
+
+def apply_meal_dishes(query, meal_dishes, other_request):
+    if not meal_dishes:
+        return
+    query["intent"] = "plan"
+    query["meal_dishes"] = meal_dishes
+    if not re.search(r"\b(?:nhat dinh|bat buoc|phai)\s+(?:an|co|thu)\b", other_request):
+        for field in ("required_items", "unmapped_required_items"):
+            query.pop(field, None)
+    if "snack" in meal_dishes:
+        query["snack"] = "required"
 
 
 def catalog_diet(text):
@@ -180,12 +224,13 @@ def with_trip_defaults(query, request, *, known_budget=None):
     return constraints, notice
 
 
-def catalog_search_reply(result, headline, next_step):
+def catalog_search_reply(result, headline, next_step, *, can_plan=False):
     options = [
         venue["name"] + (f" · {venue['address']}" if venue["address"] else "")
         for venue in result["venues"][:3]
     ]
-    return {"status": "da_tim_quan", "itinerary": [], "message": "\n".join([headline, *options, next_step])}
+    return {"status": "da_tim_quan", "itinerary": [], "message": "\n".join([headline, *options, next_step]),
+            "venue_suggestions": result["venues"][:3], "search_headline": headline, "can_plan": can_plan}
 
 
 def short_catalog_request(request, trip):
@@ -214,7 +259,7 @@ def short_catalog_request(request, trip):
             return {"status": "thieu_du_lieu", "itinerary": [],
                     "message": f"Chưa tìm thấy quán khớp với “{keyword}” ở {area}. Bạn có thể đổi món hoặc chọn khu vực khác."}
         return catalog_search_reply(result, f"Quán khớp với “{keyword}” ở {area}:",
-                                    "Bạn có thể nhắn “Lên lịch” để xếp lịch trong khu vực này.")
+                                    "Bạn có thể nhắn “Lên lịch” để xếp lịch trong khu vực này.", can_plan=True)
 
     located = PLAN_AT_AREA.fullmatch(text)
     planning_place = bool(located and PLAN_COMMAND.fullmatch(located["plan"]))
@@ -239,7 +284,7 @@ def short_catalog_request(request, trip):
             result = tim_quan_theo_khu_vuc(area=area)
             if result and result["total"]:
                 return catalog_search_reply(result, f"Mình tìm được các quán sau ở {area}:",
-                                            "Bạn có thể nhắn “Lên lịch” để xếp lịch ở khu vực này.")
+                                            "Bạn có thể nhắn “Lên lịch” để xếp lịch ở khu vực này.", can_plan=True)
             return {"status": "thieu_du_lieu", "itinerary": [],
                     "message": f"Chưa có địa chỉ quán được xác nhận ở {area}. Bạn có thể thử khu vực khác."}
         if not area:
@@ -273,7 +318,7 @@ def short_catalog_request(request, trip):
             trip.discovery_context = place_context
             if not planning_place and budget is None:
                 return catalog_search_reply(result, f"Các quán trong vòng 2 km quanh {result['center']}:",
-                                            "Bạn có thể nhắn “Lên lịch” để xếp lịch quanh đây.")
+                                            "Bạn có thể nhắn “Lên lịch” để xếp lịch quanh đây.", can_plan=True)
     area = hanoi_scope(text)
     if not area and (planning_place or at_place):
         area = hanoi_scope(located["area"] if planning_place else at_place["place"])
@@ -342,11 +387,16 @@ def trip_answer(text, trip, *, use_catalog=False, interactive=False):
         return trip.discard_proposals()
     explicit_catalog = separator and command == "quan that"
     catalog_request = re.sub(r"\băn\s+chạy\b", "ăn chay", (request if explicit_catalog else text).strip(), flags=re.IGNORECASE)
+    meal_dishes, other_request, conflicting_meal = meal_dish_requests(catalog_request) if explicit_catalog or use_catalog else ({}, "", None)
     if interactive and (explicit_catalog or use_catalog):
         if guard := guarded(catalog_request):
             return guard
-        if (short := short_catalog_request(catalog_request, trip)) is not None:
-            return short
+        if not meal_dishes and not conflicting_meal:
+            if (short := short_catalog_request(catalog_request, trip)) is not None:
+                return short
+    if conflicting_meal and not OTHER_TASK.search(normalized(catalog_request)):
+        return {"status": "can_lam_ro", "itinerary": [],
+                "message": "Bạn muốn món nào cho bữa đó? Mình cần một lựa chọn rõ ràng cho từng bữa."}
     natural_update = trip.active is not None and (REPLAN.search(exact) or DELAY.search(exact) or backup_conditions(exact) or next(meal_appointments(text), None) or re.match(
         r"^(?:(?:minh|toi)\s+)?(?:da an|an xong|doi bua|doi lich|doi ngay|doi quan|doi khu vuc|doi gio|doi sang mon|giu bua|bo bua|"
         r"(?:doi|chuyen) sang phuong|them (?:lai )?bua|dang o|bay gio|ngan sach|ban kinh|uu tien (?:mon|quan)|"
@@ -358,7 +408,7 @@ def trip_answer(text, trip, *, use_catalog=False, interactive=False):
             update = update.rstrip(".?!") + ". " + trip.replan_request
         if guard := guarded(update):
             return guard
-        if not accepts_food_request(update, revision=True):
+        if OTHER_TASK.search(normalized(update)) or not (accepts_food_request(update, revision=True) or meal_dishes):
             return outside_scope()
         if trip.active is None:
             return trip.show()
@@ -382,6 +432,7 @@ def trip_answer(text, trip, *, use_catalog=False, interactive=False):
                 return {"status": "can_lam_ro", "itinerary": [], "message": "Ngày không hợp lệ. Hãy nhập lại theo DD/MM/YYYY."}
             return trip.revise({"date": day}, update)
         extracted = extract_trip_query(CHANGE_SYSTEM, update)
+        apply_meal_dishes(extracted, meal_dishes, other_request)
         if extracted.get("intent") == "outside_scope" and (appointments or DELAY.search(literal) or backup_conditions(literal)):
             return trip.revise(explicit_constraints(update), update)
         if extracted.get("intent") == "outside_scope":
@@ -392,9 +443,10 @@ def trip_answer(text, trip, *, use_catalog=False, interactive=False):
         if guard := guarded(request):
             return guard
         local_food = re.search(rf"\b{FOOD_NAME}\b", normalized(request))
-        if OTHER_TASK.search(normalized(request)) or not (accepts_food_request(request) or local_food):
+        if OTHER_TASK.search(normalized(request)) or not (accepts_food_request(request) or local_food or meal_dishes):
             return outside_scope()
         extracted = extract_trip_query(LISTING_SYSTEM, request)
+        apply_meal_dishes(extracted, meal_dishes, other_request)
         if extracted.get("intent") == "outside_scope":
             return outside_scope()
         extracted.update(catalog_diet(normalized(request)))

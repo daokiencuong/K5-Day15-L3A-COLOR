@@ -186,7 +186,7 @@ body.map-mode .tour-account{right:436px}
 .tour-library li button[aria-current="true"]{background:#4a2c45}
 .tour-library button span{display:block;font-size:11px;opacity:.76;margin-top:4px}
 .tour-status{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-.map-empty{position:absolute;top:46%;left:clamp(16px,10vw,13vw);max-width:220px;padding:12px;border-radius:14px;color:#fff;background:#211820}
+.map-empty{position:absolute;top:18%;left:clamp(16px,10vw,13vw);max-width:220px;padding:12px;border-radius:14px;color:#fff;background:#211820}
 .trip-options{padding:12px 0;color:#f8eaf2;font-size:13px;overflow-wrap:anywhere}
 .trip-options section{padding:9px 0;border-top:1px solid #ffffff26}
 .trip-options p{margin:4px 0 8px;line-height:1.45}
@@ -400,7 +400,7 @@ APP_HTML = """
       <div id="tripOptions" class="trip-options" hidden></div>
     </div>
     <a class="sb-nav" id="btnGMap" target="_blank" rel="noopener noreferrer" hidden>Mở trên Google Maps</a>
-    <div class="sb-foot">
+    <div class="sb-foot" id="tripFooter">
       <button type="button" class="sb-btn" id="btnEdit">Sửa lịch</button>
       <button type="button" class="sb-btn primary" id="btnShare">Sao chép link lịch</button>
     </div>

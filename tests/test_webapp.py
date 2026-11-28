@@ -701,9 +701,13 @@ class WebChatChecks(unittest.TestCase):
                 found = json.loads(self.turn(3, "Tôi muốn ăn ở Cơm tấm mẫu")[1]["chat"]["messages"][-1]["content"])
                 self.assertEqual(found["status"], "da_tim_quan")
                 self.assertIn("20 Phố Mẫu", found["message"])
+                self.assertEqual(found["venue_suggestions"][0]["coordinates"],
+                                 [float(data[1]["latitude"]), float(data[1]["longitude"])])
+                self.assertFalse(found["can_plan"])
                 near = json.loads(self.turn(4, "Tôi muốn ăn ở Hồ Hoàn Kiếm")[1]["chat"]["messages"][-1]["content"])
                 self.assertEqual(near["status"], "da_tim_quan")
                 self.assertIn("2 km", near["message"])
+                self.assertTrue(near["can_plan"])
                 unclear = json.loads(self.turn(5, "Tôi muốn ăn ở địa điểm này")[1]["chat"]["messages"][-1]["content"])
                 self.assertEqual(unclear["status"], "can_lam_ro")
                 self.assertIn("tên quán, địa chỉ", unclear["message"])
@@ -736,6 +740,33 @@ class WebChatChecks(unittest.TestCase):
             self.assertEqual(result["budget_shortfall"]["limit_vnd"], 100000)
             response = self.turn(1, "Tôi có 300k")[1]["chat"]
             self.assertEqual(response["active"]["budget_remaining_vnd"], 300000)
+
+    def test_meal_specific_request_uses_catalog_categories_and_keeps_budget(self):
+        self.catalog[0].update(name="Quán phở mẫu", category="Phở")
+        self.catalog[1].update(name="Quán nướng mẫu", category="Thịt nướng")
+        self.catalog[2].update(name="Hàng ăn Phố Mẫu", category="Nhà hàng")
+        model_output = {"intent": "outside_scope", "unmapped_required_items": ["phở", "thịt nướng"]}
+        with patch("webapp.has_catalog", return_value=True), patch("agent.call_model", return_value={"text": json.dumps(model_output)}):
+            request = "Lập lịch foodtour cho tôi với các món yêu cầu sau sáng: phở, trưa thịt nướng"
+            record = self.create(request)[1]["chat"]
+            plan = record["active"]
+            self.assertIsNotNone(plan, record["messages"][-1]["content"])
+            self.assertEqual([(stop["meal_slot"], stop.get("dish"), stop["venue"]) for stop in plan["itinerary"][:2]],
+                             [("breakfast", "phở", "Quán phở mẫu"), ("lunch", "thịt nướng", "Quán nướng mẫu")])
+            self.assertEqual(len(plan["itinerary"]), 3)
+            self.assertIn("giờ bán từng món", plan["message"])
+            record = self.turn(1, "Sáng ăn phở trưa ăn thịt nướng với ngân sách 100k")[1]["chat"]
+            response = json.loads(record["messages"][-1]["content"])
+            self.assertEqual(response["budget_shortfall"]["limit_vnd"], 100000)
+            self.assertEqual(record["active"], plan)
+
+    def test_missing_meal_dish_reports_missing_data_without_substitution(self):
+        with patch("webapp.has_catalog", return_value=True):
+            record = self.create("Sáng: phở. Trưa: thịt nướng.")[1]["chat"]
+        response = json.loads(record["messages"][-1]["content"])
+        self.assertEqual((response["status"], response["missing_meal"], response["itinerary"]),
+                         ("thieu_du_lieu", "breakfast", []))
+        self.assertIn("phở", response["message"])
 
     def test_vegetarian_typo_and_allergy_are_handled_separately(self):
         for venue in self.catalog[:3]:

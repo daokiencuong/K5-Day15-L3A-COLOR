@@ -25,7 +25,7 @@ CONDITION_WORDS = {"rain": r"mua", "traffic": r"(?:tac duong|duong tac|un tac|ke
 UPDATE_FIELDS = {"start_point", "start_time", "end_point", "end_time", "area_center", "radius_m", "venue_area",
                  "min_rating", "min_review_count", "max_item_price_vnd", "max_travel_leg_min",
                  "semantic_preference", "avoid_rain", "avoid_congestion", "vegetarian_only", "vegan_only", "travel_mode",
-                 "required_items", "unmapped_required_items"}
+                 "required_items", "unmapped_required_items", "meal_dishes"}
 
 
 def reply(status, message):
@@ -390,6 +390,10 @@ class TripSession:
                 return reply("can_lam_ro", "Hãy xác nhận các bữa trước đó đã ăn hay đã bỏ.")
 
         patch = {key: value for key, value in extracted.items() if key in UPDATE_FIELDS}
+        if meal_dishes := patch.get("meal_dishes"):
+            if meal_dishes.keys() & previous.completed.keys():
+                return reply("can_lam_ro", "Bữa đó đã ăn. Bạn muốn đổi món ở bữa nào còn lại?")
+            patch["meal_dishes"] = previous.query.get("meal_dishes", {}) | meal_dishes
         if backup:
             # Forecast backup is a conditional option. A separate hard "avoid" requirement still applies.
             for key, kind in (("avoid_rain", "rain"), ("avoid_congestion", "traffic")):
@@ -427,7 +431,7 @@ class TripSession:
             query["budget_vnd"] = budget_update
         elif newly_finished:
             query["budget_vnd"] -= sum(current[slot]["price_range_vnd"][1] for slot in newly_finished)
-        slots = tuple(slot for slot in MEALS if slot in previous.slots or slot in restore)
+        slots = tuple(slot for slot in MEALS if slot in previous.slots or slot in restore or slot in (meal_dishes or {}))
         skipped = (previous.skipped | skip) - restore
         if (set(slots) - completed.keys() - skipped) and query["budget_vnd"] <= 0:
             return reply("can_lam_ro", "Cho mình biết ngân sách còn lại cho các bữa chưa ăn.")

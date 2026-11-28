@@ -14,6 +14,7 @@ window.foodtourMap = (() => {
   let routeRequest;
   let userPoint;
   let stops = [];
+  let drawTripRoute = true;
   let mode = "walk";
 
   const lngLat = ([lat, lng]) => [lng, lat];
@@ -80,7 +81,7 @@ window.foodtourMap = (() => {
   async function drawRoute() {
     routeRequest?.abort();
     if (!mapbox || !styleReady) return;
-    const points = stops.every((stop) => hasPoint(stop.point))
+    const points = drawTripRoute && stops.every((stop) => hasPoint(stop.point))
       ? [...(userPoint && stops.length ? [userPoint] : []), ...stops.map((stop) => stop.point)].map(lngLat) : [];
     mapboxRoute(points.length > 1 ? { type: "LineString", coordinates: points } : null);
     if (points.length < 2) return;
@@ -115,8 +116,9 @@ window.foodtourMap = (() => {
     pins.set(stop.number, pin);
   }
 
-  function render(nextStops) {
+  function render(nextStops, { route = true } = {}) {
     stops = nextStops;
+    drawTripRoute = route;
     const mapped = stops.filter((stop) => hasPoint(stop.point));
     if (!map && !mapped.length) return false;
     if (!start()) return false;
@@ -127,9 +129,9 @@ window.foodtourMap = (() => {
     }
     pins = new Map();
     for (const stop of mapped) drawPin(stop);
-    if (userPoint && mapped.length) drawPin({ number: 0, label: "Vị trí của bạn", point: userPoint });
+    if (route && userPoint && mapped.length) drawPin({ number: 0, label: "Vị trí của bạn", point: userPoint });
     const points = mapped.map((stop) => stop.point);
-    if (userPoint && mapped.length) points.unshift(userPoint);
+    if (route && userPoint && mapped.length) points.unshift(userPoint);
     if (mapbox) {
       map.resize();
       if (points.length) {
@@ -141,7 +143,7 @@ window.foodtourMap = (() => {
     } else {
       map.invalidateSize();
       leafletRoute = undefined;
-      if (points.length > 1 && mapped.length === stops.length) {
+      if (route && points.length > 1 && mapped.length === stops.length) {
         leafletRoute = L.polyline(points, {
           color: mode === "drive" ? "#67B7FF" : "#FFDA66",
           dashArray: mode === "drive" ? null : "6 7",
@@ -189,7 +191,7 @@ window.foodtourMap = (() => {
 
   function setLocation(point) {
     userPoint = point;
-    render(stops);
+    render(stops, { route: drawTripRoute });
   }
 
   return { render, focus, mapsLink, setMode, setLocation, hasPoint, getMode: () => mode };

@@ -5,6 +5,7 @@ import csv
 import json
 import math
 import re
+import unicodedata
 from collections import Counter
 from datetime import date
 from itertools import product
@@ -24,6 +25,7 @@ FIELDS = {"name", "price_range", "category", "address", "latitude", "longitude",
 SHORTLIST_SIZE = 12
 VEGAN_CATEGORIES = {"thuan chay", "vegan", "nha hang thuan chay", "mon thuan chay"}
 VEGETARIAN_CATEGORIES = VEGAN_CATEGORIES | {"chay", "mon chay", "do chay", "nha hang chay", "quan chay", "vegetarian"}
+MEAL_LABELS = {"breakfast": "bữa sáng", "lunch": "bữa trưa", "snack": "bữa nhẹ", "dinner": "bữa tối"}
 
 
 def read_csv(path):
@@ -259,6 +261,18 @@ def canonical_preference(preference, listings):
     return " | ".join([*cuisine_labels, preference])
 
 
+def supports_dish(venue, dish):
+    key = place_key(dish)
+    if not key:
+        return False
+    # "Phố" (a street/name) normalizes to the same text as "phở".
+    name = place_key(re.sub(r"\bphố\b", "", unicodedata.normalize("NFC", venue["venue"]), flags=re.IGNORECASE))
+    category = place_key(venue["category"])
+    if key == "pho" and re.search(r"\bpho (?:cuon|chien)\b", name):
+        return False
+    return any(re.search(r"(?<!\w)" + re.escape(key) + r"(?!\w)", value) for value in (name, category))
+
+
 def plan_listings(query, rows, request, progress=None):
     progress = progress or {}
     def result(status, message, **fields):
@@ -386,6 +400,7 @@ def plan_listings(query, rows, request, progress=None):
     preference = canonical_preference(preference, listings)
     similarities = relevance([document(venue) for venue in listings], preference) if venues else {}
     candidates = []
+    meal_dishes = query.get("meal_dishes", {})
     for slot in slots:
         start, end = WINDOWS[slot]
         duration = 20 if slot == "snack" else 30
@@ -396,6 +411,13 @@ def plan_listings(query, rows, request, progress=None):
         replacements = progress.get("replacements", {})
         if slot in replacements:
             possible = [venue for venue in possible if venue["venue"] != replacements[slot]]
+        if dish := meal_dishes.get(slot):
+            possible = [venue for venue in possible if supports_dish(venue, dish)]
+            if not possible:
+                return result("thieu_du_lieu",
+                              f"Chưa có quán khớp “{dish}” cho {MEAL_LABELS[slot]} theo khu vực, giờ mở cửa và các giới hạn đã chọn. "
+                              "Bạn muốn đổi món, khung giờ hay khu vực?",
+                              search_area=search_area, reason_codes=["mon_theo_bua_chua_khop"], missing_meal=slot)
         by_price = sorted(possible, key=lambda v: (v["price_range_vnd"][1], walk_minutes(origin[1], v["point"]), -v["review_count"], v["venue"]))
         by_relevance = sorted(possible, key=lambda v: -similarities[document(v)])
         by_distance = sorted(possible, key=lambda v: (walk_minutes(origin[1], v["point"]), v["price_range_vnd"][1]))
@@ -445,6 +467,11 @@ def plan_listings(query, rows, request, progress=None):
         end_leg = {"destination": destination[0], "walk_estimate_min": final_walk, "arrival_time_estimate": clock(arrival)} if destination else None
         message = (f"Mình đã xếp lịch ở các quán được phân loại {diet}. Hãy hỏi quán về món cụ thể bạn muốn ăn."
                    if query.get("vegetarian_only") else "Mình đã tìm được lịch ăn phù hợp.")
+        if meal_dishes:
+            for meal in itinerary:
+                if dish := meal_dishes.get(meal["meal_slot"]):
+                    meal["dish"] = dish
+            message += " Các món bạn yêu cầu được đối chiếu theo tên hoặc loại quán. Hãy hỏi quán về giờ bán từng món."
         return result("lich_tham_khao", message,
                       itinerary=itinerary, total_price_range_vnd=[lower, upper], total_walk_estimate_min=walk,
                       start_point=origin[0], start_coordinates=list(origin[1]), end_leg=end_leg, search_area=search_area,
