@@ -2,11 +2,28 @@
 
 | Hạng mục | Tình trạng |
 | --- | --- |
-| Bằng chứng vấn đề người dùng | [7 tình huống công khai, 5 trích dẫn có vướng mắc](../evidence/summary.md). Hai form bổ sung có 3 phản hồi hỏi sâu và 5 phản hồi khảo sát, trong đó lần lượt 2 và 4 qua sàng lọc. |
+| Bằng chứng vấn đề người dùng | [7 tình huống công khai, 5 trích dẫn có vướng mắc](../evidence/summary.md) · [Link GitHub để nộp form](https://github.com/daokiencuong/K5-Day15-L3A-COLOR/blob/main/evidence/summary.md). Hai form bổ sung có 3 phản hồi hỏi sâu và 5 phản hồi khảo sát, trong đó lần lượt 2 và 4 qua sàng lọc. |
 | Benchmark | 30 ca gồm 25 ca khó, 2 ca từ chối và 10 ca gắn nguồn người dùng hoặc dữ liệu thật. |
 | Spec và thẻ dữ liệu | [Spec §0–§7 và bảng impact](../spec.md) cùng [Data Card](../data/DATA_CARD.md). |
 | Lượt 1 model thật và run ID | `run-1@20261128-091242`, `claude-sonnet-5-5`, 26/30 (86,7%), 0 lịch vi phạm. [Kết quả](../eval/run-1.csv) · [Báo cáo](../eval/report.md). |
-| Video 30 giây và link cho BTC | Nhóm quay và điền link vào form. Ca tránh mưa đã chạy được bằng Claude thật. |
+| Video 30 giây và link cho BTC | [Video demo trên Google Drive](https://drive.google.com/file/d/1Ybq5dYuIefStmGW4xqGBCsw5ogdRLEVJ/view?usp=sharing). Mở thử bằng cửa sổ ẩn danh trước khi nộp để xác nhận quyền xem. Ca tránh mưa đã chạy được bằng Claude thật. |
+| Mô phỏng thử chi phí CP3 | `simulate-try@20261128-095223`: 10 phiên, seed 42, Claude Sonnet 5.5, 0/10 phiên lỗi; dùng tỉ lệ 26/30 của lượt 1. Đây là smoke run CP3, chưa phải mô phỏng 50 phiên CP4. |
+
+## Nội dung điền form CP3
+
+**Link evidence/summary.md**
+
+https://github.com/daokiencuong/K5-Day15-L3A-COLOR/blob/main/evidence/summary.md
+
+**Link video demo 30 giây**
+
+https://drive.google.com/file/d/1Ybq5dYuIefStmGW4xqGBCsw5ogdRLEVJ/view?usp=sharing
+
+Trước khi nộp, mở link Drive bằng cửa sổ ẩn danh để xác nhận chế độ “Bất kỳ ai có đường liên kết đều có thể xem”.
+
+**Kết quả lượt 1 và phần chưa xong**
+
+26/30 câu đạt (86,7%) trên benchmark 30 câu gồm 25 ca khó và 2 ca từ chối; Run ID `run-1@20261128-091242`; có 0 lịch vi phạm. Còn 4 ca trượt (FT08, FT13, FT22, FT26), đều do model nhầm yêu cầu xếp lịch thành đặt bàn. Chưa có lượt 2. Mẫu hỏi sâu có 2/3 phản hồi qua sàng lọc và khảo sát có 4/5; cả hai thấp hơn ngưỡng nhóm dự kiến ban đầu (3 phỏng vấn, 20 khảo sát), nên bằng chứng người dùng còn hạn chế.
 
 ## Chạy terminal
 
