@@ -2,6 +2,7 @@
 
 import json
 import re
+from datetime import datetime, timedelta, timezone
 
 from ai import call_model
 from foodtour import Foodtour, explicit_constraints, normalized
@@ -54,7 +55,7 @@ FOOD_TOPIC = re.compile(
 TRIP_DETAILS = re.compile(
     r"\b(?:ngan sach|ban kinh|vi tri|dang o|dang tai|bay gio|gio hien tai|xuat phat|"
     r"di bo|xe may|rating|luot danh gia|qua dong|het mon|dong cua|cho lau|tranh mua|tac duong|"
-    r"doi lich|doi gio|doi quan|doi khu vuc|(?:doi|chuyen) sang phuong|"
+    r"doi lich|doi ngay|doi gio|doi quan|doi khu vuc|(?:doi|chuyen) sang phuong|"
     r"them lai bua|thoi gian di|uu tien (?:mon|quan)|doi sang mon)\b|\d{1,2}:\d{2}"
 )
 OTHER_TASK = re.compile(
@@ -103,7 +104,27 @@ def extract_trip_query(system, request):
     return query
 
 
-def trip_answer(text, trip, *, use_catalog=False):
+def with_trip_defaults(query, request):
+    text = normalized(request)
+    constraints = query.copy()
+    notices = []
+    if not re.search(
+        r"\b(?:mai|thu (?:hai|ba|tu|nam|sau|bay)|chu nhat|cuoi tuan|(?:dau|giua|cuoi) thang|"
+        r"ngay nao|hom nao|hom kia|tuan toi|tuan sau|ngay\s+\d|\d{1,2}/\d{1,2}|\d{4}-\d{2}-\d{2})\b", text,
+    ):
+        today = datetime.now(timezone(timedelta(hours=7))).date()
+        constraints["date"] = today.isoformat()
+        notices.append(f"ngày hôm nay ({today:%d/%m/%Y})")
+    if not re.search(r"\b(?:ngan sach|muc chi|\d+\s*(?:k|d|dong|vnd|nghin|trieu)\b|\d+\s*₫)", text):
+        constraints["budget_vnd"] = 500_000
+        notices.append("ngân sách ăn uống 500.000 đồng")
+    notice = None
+    if notices:
+        notice = "Mình đang dùng " + " và ".join(notices) + ". Bạn có thể nhắn ‘Đổi ngày sang DD/MM/YYYY’ hoặc ‘Ngân sách 300.000 đồng’ để thay đổi."
+    return constraints, notice
+
+
+def trip_answer(text, trip, *, use_catalog=False, interactive=False):
     prefix, separator, request = text.partition(":")
     command = normalized(prefix.strip())
     exact = normalized(text.strip().rstrip(".?!"))
@@ -116,7 +137,7 @@ def trip_answer(text, trip, *, use_catalog=False):
     if exact in {"huy de xuat", "giu lich cu"}:
         return trip.discard_proposals()
     natural_update = trip.active is not None and re.match(
-        r"^(?:(?:minh|toi)\s+)?(?:da an|an xong|doi bua|doi lich|doi quan|doi khu vuc|doi gio|doi sang mon|giu bua|bo bua|"
+        r"^(?:(?:minh|toi)\s+)?(?:da an|an xong|doi bua|doi lich|doi ngay|doi quan|doi khu vuc|doi gio|doi sang mon|giu bua|bo bua|"
         r"(?:doi|chuyen) sang phuong|them (?:lai )?bua|dang o|bay gio|ngan sach|ban kinh|uu tien (?:mon|quan)|"
         r"quan (?:bua )?(?:sang|trua|toi)|(?:muon|chan)\s+(?:doi|thay|an))\b", exact,
     )
@@ -128,6 +149,11 @@ def trip_answer(text, trip, *, use_catalog=False):
             return outside_scope()
         if trip.active is None:
             return trip.show()
+        # These complete commands have an unambiguous meaning in an active trip.
+        literal = normalized(update.strip().rstrip(".?!"))
+        if re.fullmatch(r"(?:ngan sach\s+(?:con\s+|la\s+|toi da\s+)?\d+(?:\.\d{3})*\s*(?:k|dong|vnd|nghin(?:\s+dong)?)|"
+                        r"doi ngay\s+(?:sang\s+)?(?:\d{1,2}/\d{1,2}/\d{4}|\d{4}-\d{2}-\d{2}))", literal):
+            return trip.revise(explicit_constraints(update), update)
         extracted = extract_trip_query(CHANGE_SYSTEM, update)
         if extracted.get("intent") == "outside_scope":
             return outside_scope()
@@ -142,12 +168,16 @@ def trip_answer(text, trip, *, use_catalog=False):
         extracted = extract_trip_query(LISTING_SYSTEM, request)
         if extracted.get("intent") == "outside_scope":
             return outside_scope()
-        return trip.new(extracted, request, initial=not use_catalog or trip.active is None)
+        notice = None
+        if interactive:
+            extracted, notice = with_trip_defaults(extracted, request)
+        output = trip.new(extracted, request, initial=not use_catalog or trip.active is None)
+        return {**output, "assumption_notice": notice} if notice else output
     return None
 
 
-def answer(text: str, *, trip=None, use_catalog=False) -> dict:
-    if (trip_output := trip_answer(text, TRIP if trip is None else trip, use_catalog=use_catalog)) is not None:
+def answer(text: str, *, trip=None, use_catalog=False, interactive=False) -> dict:
+    if (trip_output := trip_answer(text, TRIP if trip is None else trip, use_catalog=use_catalog, interactive=interactive)) is not None:
         note("dừng: " + trip_output["status"])
         return {"output": json.dumps(trip_output, ensure_ascii=False, indent=2)}
     if requests_reservation(normalized(text)):
@@ -164,6 +194,9 @@ def answer(text: str, *, trip=None, use_catalog=False) -> dict:
     if query.get("intent") == "outside_scope":
         note("dừng: ngoài phạm vi foodtour")
         return {"output": json.dumps(outside_scope(), ensure_ascii=False, indent=2)}
+    notice = None
+    if interactive:
+        query, notice = with_trip_defaults(query, text)
     day = query.get("date")
     weather = tra_thoi_tiet(day) if day else None
     traffic = tra_giao_thong(day) if day else None
@@ -172,6 +205,8 @@ def answer(text: str, *, trip=None, use_catalog=False) -> dict:
     violations = kiem_lich_trinh(tour, query, output)
     if violations:
         raise ValueError("Lịch không qua bộ kiểm: " + ", ".join(violations))
+    if notice:
+        output = {**output, "assumption_notice": notice}
     if trip is not None and output["status"] == "lich_hop_le":
         trip.sample_plan = output
     note("dừng: " + output["status"])

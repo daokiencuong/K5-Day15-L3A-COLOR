@@ -133,7 +133,7 @@ class TripSession:
 
     def present(self, trip, state):
         return {**trip.plan, "trip_state": state, "completed_meals": list(trip.completed.values()),
-                "skipped_meals": sorted(trip.skipped), "budget_remaining_vnd": trip.query["budget_vnd"],
+                "skipped_meals": sorted(trip.skipped), "budget_remaining_vnd": trip.query["budget_vnd"], "trip_date": trip.query["date"],
                 "budget_basis": "ước tính theo cận trên của các bữa đã ăn" if trip.budget_is_estimate else "ngân sách khách nhập"}
 
     def confirm(self, trip):
@@ -188,7 +188,10 @@ class TripSession:
             return reply("tu_choi", "Phiên này chỉ xếp lịch ở Hà Nội và không đặt chỗ.")
         previous = self.active
         if extracted.get("date") and extracted["date"] != previous.query["date"]:
-            return reply("can_lam_ro", "Nếu đổi ngày, hãy bắt đầu lịch mới bằng Quán thật:.")
+            if previous.completed:
+                return reply("can_lam_ro", "Chuyến hiện tại đã có bữa hoàn tất. Hãy mở chat mới để lập lịch ngày khác.")
+            updated = {key: value for key, value in extracted.items() if key in UPDATE_FIELDS | {"date", "budget_vnd", "snack"}}
+            return self.new(previous.query | updated, request, initial=False)
         text = normalized(request)
         current = {meal["meal_slot"]: meal for meal in previous.plan["itinerary"]}
         finished = meal_mentions(text, r"\b(?:da an|an xong|da dung)")

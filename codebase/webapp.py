@@ -231,7 +231,7 @@ def make_handler(project, answer, planner):
                 return 200, {"chat": self.open_chat(store, chat_id)}
 
             trip = restore_trip(chat, planner)
-            output = answer(request, trip=trip, use_catalog=trip.active is not None or has_catalog())["output"]
+            output = answer(request, trip=trip, use_catalog=trip.active is not None or has_catalog(), interactive=True)["output"]
             if chat is None:
                 try:
                     chat = store.create_chat(chat_id=chat_id, title=request[:84])

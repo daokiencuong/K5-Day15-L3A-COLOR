@@ -152,6 +152,36 @@ class WebChatChecks(unittest.TestCase):
         self.assertEqual(self.call(token="expired")[0], 401)
         self.assertEqual(self.call(token=None)[0], 401)
 
+    def test_web_defaults_are_visible_and_can_be_changed(self):
+        with patch("webapp.has_catalog", return_value=True):
+            status, result = self.create("Tạo cho tôi một lịch trình foodtour")
+            self.assertEqual(status, 201, result)
+            chat = result["chat"]
+            self.assertEqual(chat["active"]["status"], "lich_tham_khao")
+            self.assertEqual(chat["active"]["budget_remaining_vnd"], 500_000)
+            notice = json.loads(chat["messages"][-1]["content"])["assumption_notice"]
+            self.assertIn("ngày hôm nay", notice)
+            self.assertIn("500.000 đồng", notice)
+            with patch("agent.call_model", side_effect=AssertionError("Lệnh đổi ngân sách rõ ràng không cần gọi model")):
+                changed = self.turn(1, "Ngân sách 300.000 đồng")[1]["chat"]
+            self.assertEqual(changed["active"]["budget_remaining_vnd"], 500_000)
+            self.assertEqual(changed["options"][0]["plan"]["budget_remaining_vnd"], 300_000)
+            selected = self.turn(2, "Chọn lịch 1")[1]["chat"]
+            self.assertEqual(selected["active"]["budget_remaining_vnd"], 300_000)
+            with patch("agent.call_model", side_effect=AssertionError("Lệnh đổi ngày rõ ràng không cần gọi model")):
+                moved = self.turn(3, "Đổi ngày sang 31/12/2026")[1]["chat"]
+            self.assertEqual(moved["options"][0]["plan"]["trip_date"], "2026-12-31")
+
+    def test_web_only_defaults_the_unspecified_field(self):
+        with patch("webapp.has_catalog", return_value=True):
+            status, result = self.create("Xếp lịch foodtour ở Hà Nội ngày 31/12/2026.")
+        self.assertEqual(status, 201, result)
+        chat = result["chat"]
+        self.assertEqual(chat["active"]["trip_date"], "2026-12-31")
+        notice = json.loads(chat["messages"][-1]["content"])["assumption_notice"]
+        self.assertNotIn("ngày hôm nay", notice)
+        self.assertIn("500.000 đồng", notice)
+
     def test_turn_response_does_not_read_history_after_commit(self):
         self.assertEqual(self.create()[0], 201)
         original = self.request_supabase

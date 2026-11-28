@@ -154,7 +154,7 @@ function describe(content) {
   const reply = parseReply(content);
   if (!reply) return content;
   const headline = reply.message || (reply.trip_state === "de_xuat" ? "Đã xếp phương án đề xuất." : outcomes[reply.status]);
-  return [headline, ...(reply.next_steps ?? [])].filter(Boolean).join(" ") || content;
+  return [headline, reply.assumption_notice, ...(reply.next_steps ?? [])].filter(Boolean).join(" ") || content;
 }
 
 function renderTurnStatus(record, saved) {
@@ -165,13 +165,13 @@ function renderTurnStatus(record, saved) {
   if (reply?.trip_state === "de_xuat" && record.options.length) {
     const proposedArea = reply.search_area?.venue_area;
     const area = proposedArea ? " cho khu vực " + proposedArea : "";
-    status("Đã lưu đề xuất" + area + ". Bấm Chọn lịch để áp dụng.");
+    status(["Đã lưu đề xuất" + area + ". Bấm Chọn lịch để áp dụng.", reply.assumption_notice].filter(Boolean).join(" "));
   } else if (reply?.status === "lich_hop_le" && record.active?.status === "lich_tham_khao") {
     status("Lượt vừa rồi chạy bằng danh mục mẫu." + activeNote, true);
   } else if (reply?.status && !["lich_hop_le", "lich_tham_khao", "da_hoan_tat"].includes(reply.status)) {
     status(describe(last.content) + activeNote, true);
   } else {
-    status(saved ? "Đã lưu vào Lịch của tôi." : "");
+    status([saved ? "Đã lưu vào Lịch của tôi." : "", reply?.assumption_notice].filter(Boolean).join(" "));
   }
 }
 
