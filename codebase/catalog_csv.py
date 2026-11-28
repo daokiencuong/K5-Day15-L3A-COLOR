@@ -430,8 +430,9 @@ def plan_listings(query, rows, request, progress=None):
         if dish := meal_dishes.get(slot):
             possible = [venue for venue in possible if supports_dish(venue, dish)]
             if not possible:
+                venue_type = f"quán {diet}" if query.get("vegetarian_only") else "quán"
                 return result("thieu_du_lieu",
-                              f"Chưa có quán khớp “{dish}” cho {MEAL_LABELS[slot]} theo khu vực, giờ mở cửa và các giới hạn đã chọn. "
+                              f"Chưa tìm được {venue_type} phù hợp để ăn “{dish}” cho {MEAL_LABELS[slot]} theo khu vực, giờ mở cửa và các giới hạn đã chọn. "
                               "Bạn muốn đổi món, khung giờ hay khu vực?",
                               search_area=search_area, reason_codes=["mon_theo_bua_chua_khop"], missing_meal=slot)
         by_price = sorted(possible, key=lambda v: (budget_price(v), walk_minutes(origin[1], v["point"]), -v["review_count"], v["venue"]))

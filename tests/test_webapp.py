@@ -799,6 +799,41 @@ class WebChatChecks(unittest.TestCase):
                          ("thieu_du_lieu", "breakfast", []))
         self.assertIn("phở", response["message"])
 
+    def test_dinner_dish_request_keeps_the_other_meals_until_confirmation(self):
+        original = self.create()[1]["chat"]["active"]
+        self.catalog[0].update(name="Bánh mì buổi tối", category="Bánh mì")
+        with patch("agent.call_model", side_effect=AssertionError("the meal and dish are explicit")):
+            for revision, text in enumerate(("tối tôi muốn di ăn bánh mì", "Tối nay mình muốn đi ăn bánh mì nhé",
+                                             "Tôi muốn đi ăn bánh mì vào bữa tối", "Đổi bữa tối sang bánh mì"), 1):
+                with self.subTest(request=text):
+                    status, response = self.turn(revision, text)
+                    self.assertEqual(status, 200, response)
+                    chat = response["chat"]
+                    self.assertEqual(chat["active"], original)
+                    proposal = chat["options"][0]["plan"]
+                    self.assertEqual(proposal["itinerary"][:2], original["itinerary"][:2])
+                    dinner = proposal["itinerary"][-1]
+                    self.assertEqual((dinner["dish"], dinner["venue"]), ("bánh mì", "Bánh mì buổi tối"))
+                    self.assertEqual(proposal["budget_remaining_vnd"], 350000)
+                    self.assertEqual(proposal["trip_date"], original["trip_date"])
+                    self.assertIn("Bấm Chọn lịch để áp dụng", proposal["message"])
+            confirmed = self.turn(5, "Chọn lịch 1")[1]["chat"]["active"]
+            self.assertEqual(confirmed["itinerary"], proposal["itinerary"])
+
+    def test_dinner_dish_request_keeps_vegetarian_requirement(self):
+        for venue in self.catalog[:4]:
+            venue["category"] = "Đồ chay"
+        self.catalog[-1].update(name="Bánh mì thịt", category="Bánh mì")
+        with patch("webapp.has_catalog", return_value=True), patch("agent.call_model", side_effect=AssertionError("the request is literal")):
+            original = self.create("Tôi muốn ăn chay với ngân sách khoảng 300k")[1]["chat"]["active"]
+            chat = self.turn(1, "tối tôi muốn đi ăn bánh mì")[1]["chat"]
+        reply = json.loads(chat["messages"][-1]["content"])
+        self.assertEqual((reply["status"], reply["missing_meal"]), ("thieu_du_lieu", "dinner"))
+        self.assertIn("quán chay phù hợp để ăn “bánh mì” cho bữa tối", reply["message"])
+        self.assertIn("Lịch hiện tại vẫn được giữ", reply["message"])
+        self.assertNotIn("500.000", reply["message"])
+        self.assertEqual((chat["active"], chat["options"]), (original, []))
+
     def test_vegetarian_typo_and_allergy_are_handled_separately(self):
         for venue in self.catalog[:3]:
             venue["category"] = "Đồ chay"

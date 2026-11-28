@@ -374,7 +374,13 @@ class TripSession:
         change = meal_mentions(change_text, r"\b(?:doi|thay|thay doi)") | failed
         if appointment_slot:
             keep.add(appointment_slot)
+        meal_dishes = extracted.get("meal_dishes") or {}
+        if meal_dishes.keys() & previous.completed.keys():
+            return reply("can_lam_ro", "Bữa đó đã ăn. Bạn muốn đổi món ở bữa nào còn lại?")
+        if meal_dishes.keys() & (previous.skipped - restore):
+            return reply("can_lam_ro", "Bữa này đã được bỏ khỏi lịch. Bạn muốn thêm lại bữa đó không?")
         unavailable = failed or (change.copy() if event else set())
+        change.update((meal_dishes.keys() & current.keys()) - keep)
         if event and not unavailable:
             return reply("can_lam_ro", "Quán gặp sự cố thuộc bữa nào? Ví dụ: quán bữa trưa hết món.")
         if replan:
@@ -395,9 +401,7 @@ class TripSession:
                 return reply("can_lam_ro", "Hãy xác nhận các bữa trước đó đã ăn hay đã bỏ.")
 
         patch = {key: value for key, value in extracted.items() if key in UPDATE_FIELDS}
-        if meal_dishes := patch.get("meal_dishes"):
-            if meal_dishes.keys() & previous.completed.keys():
-                return reply("can_lam_ro", "Bữa đó đã ăn. Bạn muốn đổi món ở bữa nào còn lại?")
+        if meal_dishes:
             patch["meal_dishes"] = previous.query.get("meal_dishes", {}) | meal_dishes
         if backup:
             # Forecast backup is a conditional option. A separate hard "avoid" requirement still applies.
@@ -481,7 +485,8 @@ class TripSession:
                          for slot, meal in current.items() if slot not in change | skipped | completed.keys() | locked.keys()}
         trip = replace(previous, query=query, request=request_for_search, slots=slots, completed=completed, skipped=skipped,
                        locked=locked, temporary_locks=temporary,
-                       excluded=excluded, replacements={slot: current[slot]["venue"] for slot in change}, replace_rest=replan,
+                       excluded=excluded, replacements={slot: current[slot]["venue"] for slot in change if replan or slot not in meal_dishes},
+                       replace_rest=replan,
                        budget_is_estimate=budget_update is None and (previous.budget_is_estimate or bool(newly_finished)))
         if backup and not appointments:
             return self.propose_backup(trip, backup, text)
@@ -495,6 +500,18 @@ class TripSession:
             elif plan["status"] == "khong_tim_duoc_lich_tham_khao":
                 self.pending, self.suggestion = [], None
                 return reply(plan["status"], f"Bắt đầu lại lúc {clock(new_start)} thì chưa xếp được đủ các bữa. Bạn muốn bỏ bữa nào hoặc cho phép đổi quán nào?")
+            return self.propose(trip, plan=plan)
+        if meal_dishes:
+            plan = self.run(trip)
+            if plan["status"] == "lich_tham_khao":
+                for option in (plan, *plan.get("alternatives", [])):
+                    stops = [f"{MEAL_LABELS[meal['meal_slot']]} ăn {meal['dish']} ở {meal['venue']} lúc {meal['start_time']}"
+                             for meal in option["itinerary"] if meal["meal_slot"] in meal_dishes]
+                    option["message"] = ("Mình đề xuất " + "; ".join(stops) + ". Bấm Chọn lịch để áp dụng. "
+                                         "Hãy hỏi quán về giờ bán món.")
+            else:
+                self.pending, self.suggestion = [], None
+                plan["message"] += " Lịch hiện tại vẫn được giữ."
             return self.propose(trip, plan=plan)
         return self.propose(trip)
 
