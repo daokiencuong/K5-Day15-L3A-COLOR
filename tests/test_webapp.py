@@ -904,8 +904,10 @@ class WebChatChecks(unittest.TestCase):
         self.catalog[1].update(name="Phở Mẫu", category="Phở")
         requests = (
             ("tôi ăn sushi buổi tối", {"dinner": "sushi"}),
+            ("đổi bữa tối sang sushi", {"dinner": "sushi"}),
             ("vẫn giữ lịch này nhưng thay bữa tối thành ăn phở", {"dinner": "phở"}),
             ("Giữ nguyên bữa sáng, đổi bữa trưa thành ăn sushi và bữa tối thành ăn phở", {"lunch": "sushi", "dinner": "phở"}),
+            ("Giữ nguyên bữa sáng, đổi bữa trưa sang sushi và bữa tối sang phở", {"lunch": "sushi", "dinner": "phở"}),
         )
         with patch("agent.call_model", side_effect=AssertionError("the affected meals are explicit")):
             for revision, (request, expected) in enumerate(requests, 1):
@@ -922,8 +924,53 @@ class WebChatChecks(unittest.TestCase):
                             self.assertEqual(after["dish"], expected[slot])
                         else:
                             self.assertEqual(after, before)
-            chat = self.turn(4, "Chọn lịch 1")[1]["chat"]
+            chat = self.turn(len(requests) + 1, "Chọn lịch 1")[1]["chat"]
             self.assertEqual(chat["active"]["itinerary"], updated["itinerary"])
+
+    def test_replace_and_add_meals_keep_other_stops_and_enforce_budget(self):
+        self.catalog[0]["price_range"] = "2.023–2.024 VND"
+        with patch("webapp.has_catalog", return_value=True), patch("agent.call_model", side_effect=AssertionError("the requested edits are explicit")):
+            chat = self.create("Lên lịch tối đa 300k")[1]["chat"]
+            original = {m["meal_slot"]: m for m in chat["active"]["itinerary"]}
+            chat = self.turn(1, "Tôi muốn đổi quán ở bữa trưa")[1]["chat"]
+            self.assertEqual(chat["active"]["itinerary"], list(original.values()))
+            changed = {m["meal_slot"]: m for m in chat["options"][0]["plan"]["itinerary"]}
+            self.assertNotEqual(changed["lunch"]["venue"], original["lunch"]["venue"])
+            for slot in ("breakfast", "dinner"):
+                self.assertEqual((changed[slot]["venue"], changed[slot]["start_time"]),
+                                 (original[slot]["venue"], original[slot]["start_time"]))
+            self.turn(2, "Chọn lịch 1")
+
+            chat = self.turn(3, "Tôi muốn thêm một quán nữa")[1]["chat"]
+            reply = json.loads(chat["messages"][-1]["content"])
+            self.assertEqual(reply["budget_shortfall"], {"limit_vnd": 300000, "minimum_vnd": 320000})
+            self.assertEqual(chat["active"]["itinerary"], list(changed.values()))
+            self.assertEqual(chat["options"], [])
+
+            chat = self.turn(4, "Thêm một bữa nhẹ với ngân sách tối đa 350k")[1]["chat"]
+            proposed = chat["options"][0]["plan"]
+            self.assertEqual(proposed["total_price_range_vnd"], [100000, 320000])
+            self.assertEqual(chat["active"]["itinerary"], list(changed.values()))
+            self.assertEqual([m["meal_slot"] for m in proposed["itinerary"]], ["breakfast", "lunch", "snack", "dinner"])
+            for meal in proposed["itinerary"]:
+                if before := changed.get(meal["meal_slot"]):
+                    self.assertEqual((meal["venue"], meal["start_time"]), (before["venue"], before["start_time"]))
+            chat = self.turn(5, "Chọn lịch 1")[1]["chat"]
+            self.assertEqual(chat["active"]["itinerary"], proposed["itinerary"])
+            chat = self.turn(6, "Thêm bữa nhẹ")[1]["chat"]
+            self.assertIn("đã có trong lịch", json.loads(chat["messages"][-1]["content"])["message"])
+            self.assertEqual(chat["active"]["itinerary"], proposed["itinerary"])
+
+    def test_adding_a_stop_keeps_saved_plan_if_an_existing_price_is_unverified(self):
+        original = self.create()[1]["chat"]["active"]
+        dinner = original["itinerary"][-1]
+        row = next(row for row in self.catalog if row["name"] == dinner["venue"] and row["address"] == dinner["address"])
+        row["price_range"] = "2.023–2.024 VND"
+        chat = self.turn(1, "Thêm bữa nhẹ")[1]["chat"]
+        reply = json.loads(chat["messages"][-1]["content"])
+        self.assertEqual(reply["reason_codes"], ["gia_chua_xac_minh"])
+        self.assertEqual(reply["missing_meal"], "dinner")
+        self.assertEqual((chat["active"], chat["options"]), (original, []))
 
     def test_vegetarian_typo_and_allergy_are_handled_separately(self):
         for venue in self.catalog[:3]:

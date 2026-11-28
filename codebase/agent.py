@@ -11,7 +11,7 @@ from foodtour import DATE_LITERAL, MONEY_LITERAL, PER_MEAL_PRICE, Foodtour, expl
 from geo import LANDMARKS, LOCALITY_PATTERN, hanoi_scope
 from tools import kiem_lich_trinh, lap_lich_quan_tham_khao, tim_quan_theo_khu_vuc, tra_danh_muc, tra_dieu_kien_chang, tra_giao_thong, tra_thoi_tiet
 from tracing import note
-from trip import DELAY, MEAL_LABELS, REPLAN, TripSession, backup_conditions, guarded, meal_appointments, requests_reservation
+from trip import ADD_SNACK, DELAY, MEAL_LABELS, REPLAN, TripSession, backup_conditions, guarded, meal_appointments, requests_reservation
 
 
 SYSTEM = (
@@ -100,8 +100,9 @@ MEAL_LABEL = r"sang|trua|chieu|nhe|phu|toi"
 EAT_DISH = r"(?:(?:toi|minh|em|tao)\s+)?(?:(?:muon|phai|bat buoc)\s+)?(?:di\s+)?an\s+"
 MEAL_DISH_END = re.compile(r"\s+(?:nhe|nha|(?:co\s+)?duoc\s+khong)\s*$")
 MEAL_DISH_LABEL = re.compile(
-    rf"\b(?:(?:doi|thay)(?:\s+mon)?\s+)?(?:(?:bua|buoi)\s+)?(?P<meal>{MEAL_LABEL})(?:\s+nay)?"
-    rf"(?:\s*:\s*|\s+(?:(?:sang|thanh)\s+)?{EAT_DISH}|\s+(?:(?:sang|thanh)\s+)?(?={FOOD_NAME}\b))"
+    rf"\b(?P<edit>(?:doi|thay)(?:\s+mon)?\s+)?(?P<meal_prefix>(?:bua|buoi)\s+)?(?P<meal>{MEAL_LABEL})(?:\s+nay)?"
+    rf"(?:\s*:\s*|\s+(?:(?:sang|thanh)\s+)?{EAT_DISH}|\s+(?:(?:sang|thanh)\s+)?(?={FOOD_NAME}\b)"
+    r"|(?P<replacement>\s+(?:sang|thanh)\s+(?!(?:gio|luc|ngay|hom|mai|thu|buoi|sang|trua|chieu|toi|quan|nha\s+hang)\b)(?=[^\W\d_])))"
 )
 MEAL_AFTER_DISH = re.compile(
     rf"{EAT_DISH}(?P<dish>(?!(?:o|tai|quanh|gi|mon\s+gi)\b)[^\W\d_]+(?:\s+[^\W\d_]+)*?)\s+"
@@ -122,13 +123,20 @@ MEAL_SEARCH_REQUESTS = tuple(map(re.compile, (
 KEEP_TRIP_SCOPE = re.compile(
     rf"(?:van\s+)?giu(?:\s+nguyen)?\s+(?:lich(?:\s+(?:nay|cu|hien tai))?|(?:bua\s+)?(?:{MEAL_LABEL}))(?:\s+nhung)?"
 )
+MEAL_EDIT_PREFIX = re.compile(r"^(?:(?:toi|minh|tao|em)\s+)?(?:muon\s+)?")
+SINGLE_MEAL_EDIT = re.compile(
+    r"(?:"
+    r"(?:doi|thay)(?:\s+quan)?(?:\s+(?:o|vao|cho))?|them(?:\s+lai)?(?:\s+mot)?|khoi phuc)\s+"
+    r"(?:bua\s+)?(?:sang|trua|toi|nhe|phu)"
+)
 
 
 def meal_dish_requests(request):
     original = unicodedata.normalize("NFC", request)
     text = normalized(original)
     markers = [match for match in MEAL_DISH_LABEL.finditer(text)
-               if original[match.start("meal"):match.end("meal")].lower() != "tôi"]
+               if original[match.start("meal"):match.end("meal")].lower() != "tôi"
+               and (not match["replacement"] or match["edit"] or match["meal_prefix"])]
     if not markers:
         final = MEAL_AFTER_DISH.fullmatch(MEAL_DISH_END.sub("", text.rstrip(" .!?")))
         if final and original[slice(*final.span("meal"))].lower() != "tôi":
@@ -547,6 +555,15 @@ def trip_answer(text, trip, *, use_catalog=False, interactive=False):
     if conflicting_meal and not OTHER_TASK.search(normalized(catalog_request)):
         return {"status": "can_lam_ro", "itinerary": [],
                 "message": "Bạn muốn món nào cho bữa đó? Mình cần một lựa chọn rõ ràng cho từng bữa."}
+    if trip.active and not explicit_catalog and not OTHER_TASK.search(exact):
+        edit_text = normalized(catalog_request).rstrip(" .?!")
+        budget_fields = catalog_budget(catalog_request)
+        meal_edit = edit_text
+        if budget_fields and (suffix := TRAILING_BUDGET.search(edit_text)):
+            meal_edit = edit_text[:suffix.start()].rstrip(" ,;")
+        meal_edit = MEAL_EDIT_PREFIX.sub("", meal_edit, count=1)
+        if SINGLE_MEAL_EDIT.fullmatch(meal_edit) or ADD_SNACK.fullmatch(meal_edit):
+            return trip.revise(budget_fields, catalog_request)
     dish_update = meal_dishes and not explicit_catalog and not re.search(r"\b(?:len|lap|xep|tao) lich\b", exact)
     natural_update = trip.active is not None and (dish_update or REPLAN.search(exact) or DELAY.search(exact) or backup_conditions(exact) or next(meal_appointments(text), None) or re.match(
         r"^(?:(?:minh|toi)\s+)?(?:da an|an xong|doi bua|doi lich|doi ngay|doi quan|doi khu vuc|doi gio|doi sang mon|giu bua|bo bua|"
@@ -569,6 +586,8 @@ def trip_answer(text, trip, *, use_catalog=False, interactive=False):
         remaining_request = other_request.strip(" \r\n,;.!?")
         if meal_dishes and (not remaining_request or KEEP_TRIP_SCOPE.fullmatch(remaining_request)):
             return trip.revise({"meal_dishes": meal_dishes}, update)
+        if meal_dishes and budget_fields and TRAILING_BUDGET.fullmatch(remaining_request):
+            return trip.revise({"meal_dishes": meal_dishes, **budget_fields}, update)
         if literal == "phuong an du phong neu mua hoac tac duong":
             return trip.revise({}, update)
         appointments = list(meal_appointments(update))

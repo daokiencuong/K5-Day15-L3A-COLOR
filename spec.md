@@ -187,3 +187,5 @@ Ca `FT15` minh họa chờ hết mưa mới khởi hành. Ca `FT22` kiểm khả
 | 28/11/2026 | Nhận yêu cầu đổi món theo bữa trong lịch đang dùng | Giữ ngân sách và các bữa khác, kiểm món mới với giờ mở cửa và chế độ ăn, chờ khách chọn lịch trước khi áp dụng. |
 | 28/11/2026 | Nhận câu hỏi gợi ý quán theo bữa và khu vực, mở rộng cách nói đổi món | Lọc quán theo giờ mở cửa và hiện ghim. Yêu cầu nêu món trước hoặc sau tên bữa được áp dụng vào đúng bữa trong lịch. |
 | 28/11/2026 | Nhận yêu cầu tìm cùng một món ở nhiều khu vực Hà Nội | Trả kết quả theo từng khu vực và báo nơi thiếu dữ liệu. Khi lập lịch, hỏi khu vực ưu tiên nếu khách chưa chọn. |
+| 28/11/2026 | Kiểm lại cách nói đổi một hoặc nhiều bữa sang món mới | Nhận tên món sau “sang” hoặc “thành”, giữ các bữa còn lại và yêu cầu xác nhận đề xuất. |
+| 28/11/2026 | Giữ các điểm đã xếp khi thêm bữa nhẹ hoặc khôi phục bữa | Bộ kiểm tính lại chặng đi và tổng khoảng giá. Khoảng giá có dạng hai năm liên tiếp được đánh dấu chưa xác minh. |

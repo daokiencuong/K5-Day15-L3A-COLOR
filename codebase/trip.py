@@ -23,6 +23,9 @@ DELAY = re.compile(r"(?:^|[.!?]\s+|\b(?:toi|den|di|bat dau)\s+)(?:tre|muon)\s+(?
 FIXED_APPOINTMENT = re.compile(r"\b(?:phai|bat buoc|nhat dinh|dung gio|giu dung|gio hen co dinh)\b")
 APPOINTMENT_VERBS = r"(?:an\s+(?:o|tai)|co mat\s+(?:o|tai)|ghe|den)"
 CONDITION_WORDS = {"rain": r"mua", "traffic": r"(?:tac duong|duong tac|un tac|ket xe)"}
+ADD_SNACK = re.compile(
+    r"\bthem(?:\s+lai)?(?:\s+mot)?\s+(?:(?:(?:bua|quan)\s+)?(?:an\s+)?(?:nhe|phu)|(?:quan|diem an)\s+nua)\b"
+)
 UPDATE_FIELDS = {"start_point", "start_time", "end_point", "end_time", "area_center", "radius_m", "venue_area",
                  "min_rating", "min_review_count", "max_item_price_vnd", "max_travel_leg_min",
                  "semantic_preference", "avoid_rain", "avoid_congestion", "vegetarian_only", "vegan_only", "travel_mode",
@@ -60,7 +63,9 @@ def guarded(text):
 
 
 def meal_mentions(text, pattern):
-    return {MEAL_NAMES[match] for match in re.findall(pattern + r"\s+(?:quan\s+)?(?:bua\s+)?(sang|trua|toi|nhe|phu)\b", text)}
+    return {MEAL_NAMES[match] for match in re.findall(
+        pattern + r"\s+(?:(?:quan|mot)\s+)?(?:(?:o|vao|cho)\s+)?(?:bua\s+)?(sang|trua|toi|nhe|phu)\b", text,
+    )}
 
 
 def backup_conditions(text):
@@ -367,6 +372,8 @@ class TripSession:
             keep.update(names)
         skip = meal_mentions(text, r"\b(?:bo qua|bo)")
         restore = meal_mentions(text, r"\b(?:them lai|them|khoi phuc)")
+        if ADD_SNACK.search(text):
+            restore.add("snack")
         event_pattern = r"(?:het mon|dong cua|qua dong|cho lau)"
         event = bool(re.search(r"\b" + event_pattern + r"\b", text))
         failed = {MEAL_NAMES[slot] for slot in re.findall(r"\bquan\s+(?:bua\s+)?(sang|trua|toi|nhe|phu)\s+(?:da\s+)?" + event_pattern, text)}
@@ -392,6 +399,8 @@ class TripSession:
             return reply("can_lam_ro", "Thông tin về bữa cần giữ, đổi hoặc đã ăn đang mâu thuẫn.")
         if restore - (previous.skipped | {"snack"}):
             return reply("can_lam_ro", "Chỉ có thể thêm bữa nhẹ hoặc thêm lại bữa đã bỏ.")
+        if restore & current.keys():
+            return reply("can_lam_ro", "Bữa này đã có trong lịch. Bạn có thể yêu cầu đổi quán hoặc giờ cho bữa đó.")
         if (keep | change | (skip - previous.skipped) | (finished - previous.completed.keys())) - current.keys():
             return reply("can_lam_ro", "Không thấy bữa đó trong lịch đang dùng. Hãy cho mình biết bữa muốn đổi.")
         newly_finished = finished - previous.completed.keys()
@@ -464,7 +473,8 @@ class TripSession:
                 return reply("khong_tim_duoc_lich_tham_khao", f"Tính thêm {delay[1]} phút từ giờ bạn báo thì đã qua giờ kết thúc lịch. Bạn muốn kết thúc muộn hơn hay dừng lịch?")
             query["start_time"] = clock(new_start)
 
-        protected = current.keys() - change - newly_finished - skip - keep if change and not replan else set()
+        added_slots = (restore | meal_dishes.keys()) - current.keys()
+        protected = current.keys() - change - newly_finished - skip - keep if (change or added_slots or skip) and not replan else set()
         if appointment_slot and not (replan or backup):
             protected |= current.keys() - {appointment_slot} - newly_finished - skip - change
         keeping = {slot: current[slot] for slot in keep}
@@ -501,14 +511,21 @@ class TripSession:
                 self.pending, self.suggestion = [], None
                 return reply(plan["status"], f"Bắt đầu lại lúc {clock(new_start)} thì chưa xếp được đủ các bữa. Bạn muốn bỏ bữa nào hoặc cho phép đổi quán nào?")
             return self.propose(trip, plan=plan)
-        if meal_dishes:
+        if meal_dishes or (not replan and (change or added_slots)):
             plan = self.run(trip)
             if plan["status"] == "lich_tham_khao":
+                edited_slots = meal_dishes.keys() if replan else meal_dishes.keys() | change | added_slots
                 for option in (plan, *plan.get("alternatives", [])):
-                    stops = [f"{MEAL_LABELS[meal['meal_slot']]} ăn {meal['dish']} ở {meal['venue']} lúc {meal['start_time']}"
-                             for meal in option["itinerary"] if meal["meal_slot"] in meal_dishes]
-                    option["message"] = ("Mình đề xuất " + "; ".join(stops) + ". Bấm Chọn lịch để áp dụng. "
-                                         "Hãy hỏi quán về giờ bán món.")
+                    stops = []
+                    for meal in option["itinerary"]:
+                        slot = meal["meal_slot"]
+                        if slot in edited_slots:
+                            label = ("thêm " if slot in added_slots else "") + MEAL_LABELS[slot]
+                            dish = f" ăn {meal['dish']}" if slot in meal_dishes else ""
+                            stops.append(f"{label}{dish} ở {meal['venue']} lúc {meal['start_time']}")
+                    option["message"] = "Mình đề xuất " + ", ".join(stops) + ". Bấm Chọn lịch để áp dụng."
+                    if meal_dishes:
+                        option["message"] += " Hãy hỏi quán về giờ bán món."
             else:
                 self.pending, self.suggestion = [], None
                 plan["message"] += " Lịch hiện tại vẫn được giữ."

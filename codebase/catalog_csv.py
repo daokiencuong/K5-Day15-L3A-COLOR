@@ -54,6 +54,9 @@ def listing_price(row):
             low, high = (int(value.replace(".", "")) for value in prices.groups())
         except ValueError:
             return None
+        # Adjacent year values in a price range can come from a misread review date.
+        if 1900 <= low < high <= 2100 and high - low == 1:
+            return None
         if 0 < low <= high:
             return [low, high]
     return None
@@ -449,6 +452,14 @@ def plan_listings(query, rows, request, progress=None):
         locked = progress.get("locked", {}).get(slot)
         if locked:
             possible = [venue for venue in possible if (venue["venue"], venue["address"]) == (locked["venue"], locked["address"])]
+            if not possible:
+                recorded_prices = [listing_price(row) for row in rows
+                                   if (row["name"], row["address"] or None) == (locked["venue"], locked["address"])]
+                if recorded_prices and not any(recorded_prices):
+                    return result("thieu_du_lieu",
+                                  f"Quán {locked['venue']} ở {MEAL_LABELS[slot]} chưa có khoảng giá đủ tin cậy để kiểm ngân sách. "
+                                  "Bạn có thể yêu cầu đổi quán cho bữa này.",
+                                  search_area=search_area, reason_codes=["gia_chua_xac_minh"], missing_meal=slot)
         replacements = progress.get("replacements", {})
         if slot in replacements:
             possible = [venue for venue in possible if venue["venue"] != replacements[slot]]
