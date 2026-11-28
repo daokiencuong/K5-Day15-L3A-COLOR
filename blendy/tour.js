@@ -1,0 +1,446 @@
+"use strict";
+
+const ui = Object.fromEntries([...document.querySelectorAll("[id]")].map((node) => [node.id, node]));
+const mapUI = window.foodtourMap;
+const money = new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" });
+const date = new Intl.DateTimeFormat("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", dateStyle: "short" });
+const mealNames = { breakfast: "sáng", lunch: "trưa", snack: "nhẹ", dinner: "tối" };
+const outcomes = {
+  lich_hop_le: "Đã xếp lịch từ danh mục mẫu.",
+  lich_tham_khao: "Đã xếp lịch tham khảo.",
+  can_lam_ro: "Cần thêm thông tin để xếp lịch.",
+  thieu_du_lieu: "Dữ liệu hiện tại chưa đủ để xếp lịch.",
+  khong_kha_thi: "Chưa tìm được lịch phù hợp.",
+  khong_tim_duoc_lich_tham_khao: "Chưa tìm được lịch tham khảo phù hợp.",
+  tu_choi: "Yêu cầu nằm ngoài phạm vi foodtour.",
+};
+const deferredPrompt = "foodtour.prompt";
+const deferredChat = "foodtour.chat";
+
+let config;
+let auth;
+let session;
+let chat;
+let mapStops = [];
+let nextOffset;
+let busy = false;
+let signingIn = false;
+let authGeneration = 0;
+let createAttempt;
+
+function element(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text != null) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
+function status(message = "", error = false) {
+  ui.tourStatus.textContent = message;
+  ui.tourStatus.hidden = !message;
+  ui.tourStatus.dataset.error = String(error);
+}
+
+function updateControls() {
+  for (const button of [ui.promptGo, ui.btnNew, ui.btnMore, ...ui.savedChats.querySelectorAll("button"),
+    ...ui.tourApp.querySelectorAll("[data-send]")]) button.disabled = busy;
+  ui.signIn.disabled = !auth || signingIn;
+}
+
+async function run(task) {
+  if (busy) return;
+  const current = authGeneration;
+  const isCurrent = () => authGeneration === current;
+  busy = true;
+  updateControls();
+  status();
+  try {
+    await task(isCurrent);
+  } catch (error) {
+    if (isCurrent()) status(error.message, true);
+  } finally {
+    if (isCurrent()) {
+      busy = false;
+      updateControls();
+    }
+  }
+}
+
+async function request(path, body) {
+  const headers = { Authorization: "Bearer " + session.access_token };
+  if (body) headers["Content-Type"] = "application/json";
+  const response = await fetch("/api/chats" + path, {
+    method: body ? "POST" : "GET", headers, body: body ? JSON.stringify(body) : undefined,
+  });
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error || "Chưa xử lý được yêu cầu.");
+  return result;
+}
+
+function library(open) {
+  ui.libraryPanel.hidden = !open;
+  ui.btnLibrary.setAttribute("aria-expanded", String(open));
+}
+
+function setMapMode(show) {
+  document.body.classList.toggle("map-mode", show);
+  ui.tourApp.setAttribute("aria-hidden", String(!show));
+  ui.sidebar.classList.toggle("open", show);
+  if (!show) window.__resetIdle?.();
+}
+
+function prices(range, price) {
+  if (Array.isArray(range)) {
+    return range[0] === range[1] ? money.format(range[0]) : range.map((value) => money.format(value)).join("–");
+  }
+  return price == null ? "" : money.format(price);
+}
+
+function link(label, href) {
+  const anchor = element("a", label);
+  anchor.href = href;
+  anchor.target = "_blank";
+  anchor.rel = "noopener noreferrer";
+  return anchor;
+}
+
+function command(label, text, className) {
+  const button = element("button", label, className);
+  button.type = "button";
+  button.dataset.send = "";
+  button.addEventListener("click", () => run((current) => sendTurn(text, current)));
+  return button;
+}
+
+function renderStop(meal, number, editable) {
+  const row = element("article", null, "stop-card");
+  const body = element("div", null, "stop-body");
+  row.append(element("span", number || "✓", "stop-no"), body);
+  const mealName = "Bữa " + mealNames[meal.meal_slot];
+  body.append(element("div", [mealName, meal.dish].filter(Boolean).join(" · "), "stop-dish"),
+    element("div", meal.venue, "stop-venue"));
+  if (meal.address) body.append(element("div", meal.address, "stop-why"));
+  const facts = [meal.start_time + "–" + meal.end_time, prices(meal.price_range_vnd, meal.price_vnd)];
+  if (meal.rating != null) facts.push(meal.rating + " sao" + (meal.review_count == null ? "" : " (" + meal.review_count + " lượt)"));
+  const duration = meal.walk_estimate_min ?? meal.travel_from_previous_min;
+  if (duration > 0) facts.push("Đi lúc " + meal.leg_departure_time + " · " + duration + " phút");
+  if (meal.traffic_status === "congested") facts.push("Tắc đường");
+  if (meal.rain_status === "rain") facts.push("Có mưa");
+  body.append(element("div", facts.filter(Boolean).join(" · "), "stop-meta"));
+  if (!number) return row;
+
+  const actions = element("div", null, "stop-actions");
+  const href = mapUI.mapsLink([meal.coordinates]);
+  if (href) {
+    const focus = element("button", "Xem trên bản đồ");
+    focus.type = "button";
+    focus.addEventListener("click", () => mapUI.focus(number));
+    actions.append(focus, link("Chỉ đường", href));
+  }
+  if (editable) actions.append(command("Đổi bữa " + mealNames[meal.meal_slot], "Đổi bữa " + mealNames[meal.meal_slot]));
+  if (actions.children.length) body.append(actions);
+  return row;
+}
+
+function describe(content) {
+  try {
+    const reply = JSON.parse(content);
+    const headline = reply.message || (reply.trip_state === "de_xuat" ? "Đã xếp phương án đề xuất." : outcomes[reply.status]);
+    return [headline, ...(reply.next_steps ?? [])].filter(Boolean).join(" ") || content;
+  } catch {
+    return content;
+  }
+}
+
+function renderOptions(record) {
+  ui.tripOptions.replaceChildren();
+  for (const { number, plan } of record?.options ?? []) {
+    const section = element("section");
+    const meals = element("ul");
+    for (const meal of plan.itinerary) {
+      meals.append(element("li", `${meal.start_time} · Bữa ${mealNames[meal.meal_slot]} · ${meal.venue}`));
+    }
+    section.append(element("h3", "Phương án " + number),
+      element("p", prices(plan.total_price_range_vnd, plan.total_price_vnd)), meals,
+      command("Chọn lịch " + number, "Chọn lịch " + number));
+    ui.tripOptions.append(section);
+  }
+  if (record?.suggestion) {
+    const { field, from, to } = record.suggestion;
+    const labels = {
+      budget_vnd: ["Ngân sách", (value) => money.format(value)],
+      radius_m: ["Bán kính", (value) => value + " m"],
+      max_travel_leg_min: ["Giới hạn mỗi chặng", (value) => value + " phút"],
+      end_time: ["Giờ kết thúc", String],
+    };
+    const [label, format] = labels[field] ?? ["Điều kiện", String];
+    ui.tripOptions.append(element("p", `${label} từ ${format(from)} lên ${format(to)}.`),
+      command("Áp dụng gợi ý", "Áp dụng gợi ý"));
+  }
+  ui.tripOptions.hidden = !ui.tripOptions.children.length;
+  if (!ui.tripOptions.hidden) {
+    const text = record.active ? "Giữ lịch cũ" : "Hủy đề xuất";
+    ui.tripOptions.append(command(text, text));
+  }
+}
+
+function renderHistory(messages) {
+  ui.turnHistory.replaceChildren();
+  ui.tripHistory.hidden = !messages.length;
+  for (const { role, content } of messages) {
+    const row = element("li");
+    row.append(element("strong", role === "user" ? "Bạn" : "Foodtour"),
+      element("p", role === "user" ? content : describe(content)));
+    ui.turnHistory.append(row);
+  }
+}
+
+function renderActive() {
+  const plan = chat?.active;
+  const remaining = plan?.itinerary ?? [];
+  ui.sbStops.replaceChildren();
+  ui.sbStats.replaceChildren();
+  for (const meal of plan?.completed_meals ?? []) ui.sbStops.append(renderStop(meal, 0, false));
+  remaining.forEach((meal, index) => ui.sbStops.append(renderStop(meal, index + 1, plan.status === "lich_tham_khao")));
+  const price = prices(plan?.total_price_range_vnd, plan?.total_price_vnd);
+  if (price) ui.sbStats.append(element("span", "Tiền món " + price, "sb-stat"));
+  if (plan?.total_walk_estimate_min != null) {
+    ui.sbStats.append(element("span", "Đi bộ khoảng " + plan.total_walk_estimate_min + " phút", "sb-stat"));
+  }
+  ui.sbTitle.textContent = plan ? "Lịch đã lưu" : "Lịch ăn uống";
+  if (plan?.status === "lich_hop_le") ui.sbSummary.textContent = "Lịch từ danh mục mẫu";
+  else if (plan) ui.sbSummary.textContent = plan.message || "Lịch tham khảo từ danh mục quán thật";
+  else {
+    const last = chat?.messages.at(-1);
+    ui.sbSummary.textContent = last?.role === "assistant" ? describe(last.content) : "";
+  }
+  const route = mapUI.mapsLink(mapStops.map((stop) => stop.point));
+  ui.btnGMap.hidden = !route;
+  if (route) ui.btnGMap.href = route;
+  const hasPoints = mapStops.some((stop) => mapUI.hasPoint(stop.point));
+  ui.btnLocate.hidden = !hasPoints;
+  ui.modeToggle.hidden = !hasPoints;
+}
+
+function showChat(record) {
+  chat = record;
+  createAttempt = undefined;
+  const url = new URL(location.origin);
+  if (chat) url.searchParams.set("chat", chat.id);
+  history.replaceState(null, "", url);
+  ui.promptInput.value = "";
+  if (chat?.active?.status === "lich_tham_khao") ui.promptInput.placeholder = "Ví dụ: Đổi bữa trưa hoặc thêm bữa nhẹ";
+  else ui.promptInput.placeholder = "Nhập ngày đi, ngân sách và món bạn thích";
+  mapStops = (chat?.active?.itinerary ?? []).map((meal, index) => ({
+    number: index + 1, label: (index + 1) + ". " + meal.venue, point: meal.coordinates,
+  }));
+  setMapMode(Boolean(chat));
+  const mapped = mapUI.render(mapStops);
+  ui.mapEmpty.hidden = mapped || !chat;
+  ui.mapEmpty.textContent = mapStops.some((stop) => mapUI.hasPoint(stop.point))
+    ? "Bản đồ chưa tải được." : "Lịch này chưa có điểm ăn kèm tọa độ.";
+  renderActive();
+  renderOptions(chat);
+  renderHistory(chat?.messages ?? []);
+  markSelected();
+  updateControls();
+}
+
+function markSelected() {
+  for (const button of ui.savedChats.querySelectorAll("button")) {
+    button.setAttribute("aria-current", String(button.dataset.id === chat?.id));
+  }
+}
+
+async function loadChat(id, isCurrent) {
+  const { chat: saved } = await request("/" + id);
+  if (!isCurrent()) return;
+  showChat(saved);
+  library(false);
+}
+
+async function loadList(isCurrent, offset = 0) {
+  const { chats, nextOffset: next } = await request("?offset=" + offset);
+  if (!isCurrent()) return;
+  nextOffset = next;
+  if (!offset) ui.savedChats.replaceChildren();
+  const shown = new Set([...ui.savedChats.querySelectorAll("button")].map((button) => button.dataset.id));
+  for (const { id, title, updated_at } of chats) {
+    if (shown.has(id)) continue;
+    const row = element("li");
+    const button = element("button", title);
+    button.type = "button";
+    button.dataset.id = id;
+    button.append(element("span", date.format(new Date(updated_at))));
+    button.addEventListener("click", () => run((current) => loadChat(id, current)));
+    row.append(button);
+    ui.savedChats.append(row);
+  }
+  ui.emptyChats.hidden = Boolean(ui.savedChats.children.length);
+  ui.btnMore.hidden = nextOffset === null;
+  markSelected();
+}
+
+async function sendTurn(text, isCurrent) {
+  if (!text) return;
+  status("Đang xử lý yêu cầu…");
+  const useCatalog = config.hasCatalog && !chat?.active && !/^quán thật:/i.test(text);
+  const input = useCatalog ? "Quán thật: " + text : text;
+  let result;
+  if (chat) {
+    result = await request("/" + chat.id + "/turns", { request: input, revision: chat.revision });
+  } else {
+    if (createAttempt?.request !== input) createAttempt = { request: input, id: crypto.randomUUID() };
+    result = await request("", createAttempt);
+  }
+  if (!isCurrent()) return;
+  showChat(result.chat);
+  status("Đã lưu vào Lịch của tôi.");
+  await loadList(isCurrent);
+}
+
+async function signIn() {
+  if (!auth || signingIn) return;
+  signingIn = true;
+  updateControls();
+  status("Đang mở đăng nhập Google…");
+  try {
+    const response = await fetch(config.url + "/auth/v1/settings", { headers: { apikey: config.publishableKey } });
+    if (response.status === 401) throw new Error("Publishable key chưa hợp lệ với dự án Supabase này.");
+    if (!response.ok) throw new Error("Chưa kết nối được Supabase Auth.");
+    if ((await response.json()).external?.google === false) throw new Error("Google Sign-In chưa bật trên dự án Supabase này.");
+    const draft = ui.promptInput.value.trim();
+    if (draft) sessionStorage.setItem(deferredPrompt, draft);
+    const requested = new URLSearchParams(location.search).get("chat");
+    if (requested) sessionStorage.setItem(deferredChat, requested);
+    const { error } = await auth.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + "/" } });
+    if (error) throw new Error("Chưa mở được đăng nhập Google. Hãy thử lại.");
+  } catch (error) {
+    status(error.message, true);
+    signingIn = false;
+    updateControls();
+  }
+}
+
+function showSession(next) {
+  const changed = session?.user.id !== next?.user.id;
+  session = next;
+  if (!changed) return;
+  const requested = new URLSearchParams(location.search).get("chat") || sessionStorage.getItem(deferredChat);
+  authGeneration += 1;
+  signingIn = false;
+  busy = false;
+  status();
+  ui.signIn.hidden = Boolean(session);
+  ui.signOut.hidden = ui.btnLibrary.hidden = !session;
+  library(false);
+  ui.savedChats.replaceChildren();
+  ui.btnMore.hidden = ui.emptyChats.hidden = true;
+  showChat(null);
+  mapUI.setLocation(null);
+  if (!session) return;
+
+  const draft = sessionStorage.getItem(deferredPrompt);
+  sessionStorage.removeItem(deferredPrompt);
+  sessionStorage.removeItem(deferredChat);
+  run(async (isCurrent) => {
+    await loadList(isCurrent);
+    if (!isCurrent()) return;
+    if (requested && /^[0-9a-f-]{36}$/i.test(requested)) await loadChat(requested, isCurrent);
+    if (isCurrent() && draft) ui.promptInput.value = draft;
+  });
+}
+
+ui.signIn.addEventListener("click", signIn);
+ui.signOut.addEventListener("click", async () => {
+  const { error } = await auth.auth.signOut({ scope: "local" });
+  if (error) status("Chưa đăng xuất được. Hãy thử lại.", true);
+});
+ui.btnLibrary.addEventListener("click", () => library(ui.libraryPanel.hidden));
+ui.btnMore.addEventListener("click", () => run((current) => loadList(current, nextOffset)));
+ui.btnNew.addEventListener("click", () => {
+  showChat(null);
+  library(false);
+  status();
+  ui.promptInput.focus();
+});
+
+ui.promptForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const text = ui.promptInput.value.trim();
+  if (!text) return;
+  if (!session) {
+    signIn();
+    return;
+  }
+  run((current) => sendTurn(text, current));
+});
+for (const example of ui.chips.querySelectorAll("[data-q]")) {
+  example.addEventListener("click", () => {
+    ui.promptInput.value = example.dataset.q;
+    ui.promptInput.focus();
+  });
+}
+
+ui.mapBack.addEventListener("click", () => setMapMode(false));
+ui.sbHandle.addEventListener("click", () => ui.sidebar.classList.toggle("open"));
+ui.btnEdit.addEventListener("click", () => ui.promptInput.focus());
+ui.btnShare.addEventListener("click", async () => {
+  if (!chat) return;
+  try {
+    await navigator.clipboard.writeText(location.href);
+    status("Đã sao chép link mở lại lịch.");
+  } catch {
+    status("Bạn có thể sao chép link từ thanh địa chỉ.", true);
+  }
+});
+ui.modeToggle.addEventListener("click", (event) => {
+  const selected = event.target.closest("[data-m]");
+  if (!selected) return;
+  for (const node of ui.modeToggle.querySelectorAll("button")) {
+    node.classList.toggle("on", node === selected);
+    node.setAttribute("aria-pressed", String(node === selected));
+  }
+  mapUI.setMode(selected.dataset.m);
+  renderActive();
+  updateControls();
+});
+ui.btnLocate.addEventListener("click", () => {
+  if (!navigator.geolocation) {
+    status("Trình duyệt chưa hỗ trợ định vị.", true);
+    return;
+  }
+  const current = authGeneration;
+  navigator.geolocation.getCurrentPosition(({ coords }) => {
+    if (current !== authGeneration) return;
+    mapUI.setLocation([coords.latitude, coords.longitude]);
+    renderActive();
+    updateControls();
+  }, () => {
+    if (current === authGeneration) status("Chưa lấy được vị trí hiện tại.", true);
+  }, { timeout: 8000 });
+});
+
+async function initialize() {
+  try {
+    const response = await fetch("/api/config");
+    if (!response.ok) throw new Error();
+    config = await response.json();
+    const callback = new URL(location.href);
+    auth = window.supabase.createClient(config.url, config.publishableKey, {
+      auth: { flowType: "pkce", detectSessionInUrl: true },
+    });
+    auth.auth.onAuthStateChange((_event, next) => showSession(next));
+    const { data, error } = await auth.auth.getSession();
+    if (callback.searchParams.has("error") || new URLSearchParams(callback.hash.slice(1)).has("error")
+        || error || (callback.searchParams.has("code") && !data.session)) {
+      history.replaceState(null, "", "/");
+      status("Phiên đăng nhập Google chưa hoàn tất. Hãy thử lại.", true);
+    }
+    updateControls();
+  } catch {
+    status("Chưa mở được cấu hình đăng nhập. Hãy chạy web bằng python run.py rồi tải lại.", true);
+  }
+}
+
+initialize();

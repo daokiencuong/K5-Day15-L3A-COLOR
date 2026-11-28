@@ -1,4 +1,4 @@
-# Bản web COLOR với Google Sign-In
+# Hà Nội Ăn Gì? với Google Sign-In
 
 ## Thiết lập Supabase
 
@@ -18,8 +18,12 @@ Bản web và terminal dùng access token của người dùng để gọi Supab
 ## Chạy và thử
 
 1. Chạy `python run.py` và mở [http://localhost:8000/](http://localhost:8000/). Có thể mở web bằng `python codebase/app.py --web` hoặc terminal bằng `python codebase/app.py --cli`.
-2. Đăng nhập Google. Gửi yêu cầu lập lịch. Nếu có CSV quán thật cục bộ, cấu hình `FOODTOUR_CSV`, cài dependencies và thêm tiền tố `Quán thật:`. [Cấu hình và ví dụ dữ liệu quán thật](cp3.md)
+2. Đăng nhập Google rồi nhập ngày, ngân sách và sở thích vào ô yêu cầu. Web gửi yêu cầu cho agent và mở lộ trình. Nếu có CSV quán thật cục bộ, cấu hình `FOODTOUR_CSV` và cài dependencies. Web dùng danh mục đó cho lịch mới. [Cấu hình và ví dụ dữ liệu quán thật](cp3.md)
 3. Đóng tab, mở lại web và chọn cuộc trò chuyện trong **Lịch của tôi**. Lịch đang dùng và tin nhắn gần đây được tải theo tài khoản.
-4. Với lịch quán thật, gửi `Đổi bữa trưa` hoặc `Thêm bữa nhẹ`. Web hiển thị phương án mới cùng lịch đang dùng. Chọn **Chọn lịch 1** hoặc lựa chọn tương ứng để agent kiểm lại và cập nhật. Có thể mở lại chat trong terminal bằng `/chats` và `/open <mã chat>` khi cùng tài khoản Supabase.
+4. Với lịch quán thật, bấm **Đổi bữa trưa** hoặc gửi `Thêm bữa nhẹ`. Web hiển thị phương án mới cùng lịch đang dùng. Bấm **Chọn lịch 1** hoặc lựa chọn tương ứng để agent kiểm lại và cập nhật. Có thể mở lại chat trong terminal bằng `/chats` và `/open <mã chat>` khi cùng tài khoản Supabase.
+
+Bản đồ lấy tọa độ quán từ CSV. Lịch mẫu và lịch cũ thiếu tọa độ vẫn xem được trong danh sách. Có thể dùng public token Mapbox qua `MAPBOX_PUBLIC_TOKEN` hoặc `window.MAPBOX_TOKEN_LOCAL` trong `blendy/mapbox-token.js`. Khi có token, Mapbox vẽ đường chỉ dẫn. Lịch đã kiểm giữ giờ và chi phí do agent trả. [Mapbox Directions API](https://docs.mapbox.com/api/navigation/directions/)
+
+Giao diện chính nằm ở `blendy/tour.html`. Sau khi chỉnh phần HTML hoặc CSS trong bộ sinh giao diện, chạy `python blendy/_gen/build_tour.py` rồi khởi động lại server.
 
 Lượt chat lưu hai tin nhắn và trạng thái chuyến đi trong một giao dịch. Khi chỉnh cùng lịch ở hai tab, Supabase kiểm tra phiên bản và yêu cầu mở lại chat nếu tab đang dùng có bản cũ. [Kho lưu chat chung](supabase.md)

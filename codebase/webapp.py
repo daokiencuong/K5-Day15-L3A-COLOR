@@ -1,5 +1,7 @@
-"""Browser interface for the team's Supabase-backed foodtour chat."""
+"""Serve the team's browser interface and Supabase-backed foodtour chat."""
 
+import base64
+import hashlib
 import json
 import logging
 import os
@@ -16,11 +18,11 @@ MAX_REQUEST_LENGTH = 4000
 MAX_BODY_BYTES = 32768
 PAGE_SIZE = 20
 STATIC = {
-    "/": ("index.html", "text/html"),
-    "/app.js": ("app.js", "text/javascript"),
-    "/style.css": ("style.css", "text/css"),
+    "/tour.js": ("tour.js", "text/javascript"),
+    "/tour-map.js": ("tour-map.js", "text/javascript"),
 }
-WEB_DIR = Path(__file__).with_name("web")
+WEB_DIR = Path(__file__).resolve().parents[1] / "blendy"
+ASSETS = re.compile(r"/(?:sheets/[A-Za-z0-9_-]+\.png|_fonts/[A-Za-z0-9_-]+\.woff2)")
 
 
 class ApiError(Exception):
@@ -71,10 +73,30 @@ def chat_view(chat, trip, messages):
     }
 
 
+def mapbox_config():
+    path = WEB_DIR / "mapbox-token.js"
+    token = os.getenv("MAPBOX_PUBLIC_TOKEN", "").strip()
+    if not token and path.is_file():
+        match = re.search(r'''\bMAPBOX_TOKEN_LOCAL\s*=\s*["'](pk\.[A-Za-z0-9_.-]+)["']''',
+                          path.read_text(encoding="utf-8"))
+        token = match[1] if match else ""
+    if not re.fullmatch(r"pk\.[A-Za-z0-9_.-]+", token):
+        token = ""
+    return ("window.MAPBOX_TOKEN_LOCAL = " + json.dumps(token) + ";").encode()
+
+
 def make_handler(project, answer, planner):
+    page = (WEB_DIR / "tour.html").read_text(encoding="utf-8")
+    # The generated hero contains an inline script. Authorize the exact bytes served.
+    scripts = re.findall(r"<script>(.*?)</script>", page, flags=re.DOTALL)
+    hashes = " ".join(f"'sha256-{base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()}'"
+                      for script in scripts)
     content_security_policy = (
-        "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; "
-        f"connect-src 'self' {project.url}; "
+        f"default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://unpkg.com https://api.mapbox.com {hashes}; "
+        "style-src 'self' 'unsafe-inline' https://unpkg.com https://api.mapbox.com; "
+        "font-src 'self' data:; worker-src 'self' blob:; "
+        "img-src 'self' data: blob: https://unpkg.com https://tile.openstreetmap.org https://server.arcgisonline.com; "
+        f"connect-src 'self' {project.url} https://api.mapbox.com https://server.arcgisonline.com; "
         "base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'"
     )
 
@@ -87,7 +109,9 @@ def make_handler(project, answer, planner):
 
         def send(self, status, body, content_type):
             self.send_response(status)
-            self.send_header("Content-Type", f"{content_type}; charset=utf-8")
+            if content_type.startswith("text/") or content_type == "application/json":
+                content_type += "; charset=utf-8"
+            self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("Content-Security-Policy", content_security_policy)
@@ -116,9 +140,21 @@ def make_handler(project, answer, planner):
         def dispatch(self):
             try:
                 path = urlsplit(self.path).path
+                if self.command == "GET" and path in ("/", "/tour.html"):
+                    self.send(200, page.encode(), "text/html")
+                    return
+                if self.command == "GET" and path == "/mapbox-token.js":
+                    self.send(200, mapbox_config(), "text/javascript")
+                    return
                 if self.command == "GET" and path in STATIC:
                     filename, content_type = STATIC[path]
                     self.send(200, (WEB_DIR / filename).read_bytes(), content_type)
+                    return
+                if self.command == "GET" and ASSETS.fullmatch(path):
+                    asset = WEB_DIR / path[1:]
+                    if not asset.is_file():
+                        raise ApiError(404, "Không tìm thấy tài nguyên.")
+                    self.send(200, asset.read_bytes(), "image/png" if path.endswith(".png") else "font/woff2")
                     return
                 if self.command == "GET" and path == "/api/config":
                     catalog = os.getenv("FOODTOUR_CSV", "").strip()
@@ -131,7 +167,7 @@ def make_handler(project, answer, planner):
             except ChatStoreError as error:
                 status = error.status if error.status in (400, 401, 403, 404, 409) else 502
                 self.send_json(status, {"error": str(error)})
-            except (BrokenPipeError, ConnectionResetError):
+            except ConnectionError:
                 pass
             except Exception as error:
                 logging.error("Lỗi bản web (%s)", type(error).__name__)

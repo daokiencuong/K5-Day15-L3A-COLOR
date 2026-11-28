@@ -94,6 +94,7 @@ def schedule(slots, venues, query, begins, ends, origin, destination, progress):
             main_end = finish
         itinerary.append({
             **{key: venue[key] for key in ("venue", "address", "category", "price_range_vnd", "rating", "review_count")},
+            "coordinates": list(venue["point"]),
             "meal_slot": slot, "start_time": clock(meal_start), "end_time": clock(finish),
             "walk_estimate_min": duration, "leg_departure_time": clock(meal_start - duration),
         })

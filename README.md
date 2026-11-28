@@ -78,7 +78,7 @@ Trong README này lệnh viết là `python …`; máy nhóm cần `python3` hay
 
 ### Bản web lưu lịch foodtour
 
-Bản web dùng Google Sign-In và lưu chung lịch sử chat với terminal. Sau khi cấu hình Supabase, đặt `FOODTOUR_WEB=1` trong `.env`, chạy `python run.py` và mở [http://localhost:8000/](http://localhost:8000/). [Hướng dẫn thiết lập bản web](docs/supabase-web.md)
+Bản web **Hà Nội Ăn Gì?** dùng giao diện `blendy`, agent của nhóm và Google Sign-In. Lịch sử được lưu chung với terminal. Sau khi cấu hình Supabase, đặt `FOODTOUR_WEB=1` trong `.env`, chạy `python run.py` và mở [http://localhost:8000/](http://localhost:8000/). [Hướng dẫn thiết lập bản web](docs/supabase-web.md)
 
 `python codebase/app.py --web` mở web ngay khi đã có cấu hình Supabase. `python codebase/app.py --cli` mở terminal.
 

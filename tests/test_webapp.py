@@ -127,6 +127,7 @@ class WebChatChecks(unittest.TestCase):
         self.assertEqual(status, 201, result)
         original = result["chat"]
         self.assertEqual(original["active"]["status"], "lich_tham_khao")
+        self.assertTrue(all(len(meal["coordinates"]) == 2 for meal in original["active"]["itinerary"]))
         self.assertEqual(self.call(path=self.path, token="renewed-a")[1]["chat"], original)
         status, result = self.turn(1, "Đổi bữa trưa", "renewed-a")
         self.assertEqual(status, 200, result)
@@ -167,6 +168,21 @@ class WebChatChecks(unittest.TestCase):
         self.assertEqual(self.call(base="/api/config"), (200, {
             "url": PROJECT_URL, "publishableKey": PUBLIC_KEY, "hasCatalog": False,
         }))
+
+    def test_web_serves_team_tour_with_shared_chat_controls(self):
+        connection = HTTPConnection("127.0.0.1", self.server.server_port, timeout=5)
+        try:
+            connection.request("GET", "/")
+            response = connection.getresponse()
+            self.assertEqual(response.status, 200)
+            html = response.read().decode()
+            self.assertIn("Hà Nội Ăn Gì? · COLOR", html)
+            self.assertIn('id="savedChats"', html)
+            self.assertIn('src="tour.js"', html)
+            self.assertNotIn("function buildItin", html)
+            self.assertIn("'sha256-", response.getheader("Content-Security-Policy"))
+        finally:
+            connection.close()
 
 
 if __name__ == "__main__":
