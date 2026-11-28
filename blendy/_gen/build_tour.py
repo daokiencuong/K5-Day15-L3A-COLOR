@@ -43,7 +43,7 @@ EXTRA_CSS = r"""
 .prompt-go:hover{transform:scale(1.06)}
 .prompt-go[disabled]{opacity:.55;cursor:default;transform:none}
 body.map-mode .chips{opacity:0;pointer-events:none;height:0;overflow:hidden}
-body.map-mode .prompt-wrap{left:24px;transform:none;bottom:24px;width:min(600px,calc(100vw - 480px))}
+body.map-mode .prompt-wrap{left:24px;transform:none;bottom:24px;width:min(420px,calc(100vw - 480px));align-items:stretch}
 
 /* dark-look map from standard OSM tiles (no API key needed) */
 .leaflet-tile-pane{filter:invert(1) hue-rotate(200deg) saturate(.35) brightness(.9) contrast(1.05)}
@@ -150,11 +150,22 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #FFDB
 body.map-mode .tour-account{right:436px}
 .tour-library{
   position:fixed;z-index:41;right:18px;top:64px;width:min(345px,calc(100vw - 36px));max-height:65vh;
-  overflow:auto;background:#1b151d;color:#fff;border:1px solid #ffffff35;border-radius:18px;padding:16px;
+  overflow:auto;scrollbar-width:thin;scrollbar-color:rgba(245,197,66,.72) rgba(255,255,255,.06);
+  background:#1b151d;color:#fff;border:1px solid #ffffff35;border-radius:18px;padding:16px;
   box-shadow:0 14px 42px #0009
 }
+.tour-library::-webkit-scrollbar{width:6px;height:6px}
+.tour-library::-webkit-scrollbar-track{background:rgba(255,255,255,.04);border-radius:999px}
+.tour-library::-webkit-scrollbar-thumb{background:linear-gradient(180deg,#f5c542,#e969aa);border:1px solid rgba(255,255,255,.18);border-radius:999px}
+.tour-library::-webkit-scrollbar-thumb:hover{background:linear-gradient(180deg,#ffdc72,#f28ac0)}
+.tour-library::-webkit-scrollbar-corner{background:transparent}
 .tour-library h2,.trip-options h3{margin:0 0 10px;font-size:16px;line-height:1.3}
-.tour-library ul,.trip-options ul,.trip-history ol{padding:0;margin:8px 0;list-style:none}
+.tour-library ul,.trip-options ul,.trip-history ol{padding:0;margin:0;list-style:none}
+.tour-library #btnNew{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:42px;margin:4px 0 0;padding:10px 14px;background:linear-gradient(123deg,#74125f,#482064 55%,#71320e);border:1px solid rgba(255,255,255,.2);color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.75);font-weight:700;box-shadow:0 8px 20px rgba(72,32,100,.32)}
+.tour-library #btnNew::before{content:"+";display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:rgba(255,255,255,.2);font-size:17px;line-height:1}
+.tour-library #btnNew:hover{filter:brightness(1.12)}
+.tour-library #savedChats{margin:14px 0 0;padding:12px 0 0;border-top:1px solid rgba(255,255,255,.12)}
+.tour-library #savedChats:empty{display:none}
 .tour-library li + li{margin-top:7px}
 .tour-library li button{width:100%;text-align:left;overflow-wrap:anywhere}
 .tour-library li button[aria-current="true"]{background:#4a2c45}
@@ -162,11 +173,20 @@ body.map-mode .tour-account{right:436px}
 .tour-status{align-self:stretch;margin:0;padding:7px 12px;border-radius:12px;background:#211820;color:#fff;font-size:13px;overflow-wrap:anywhere}
 .tour-status[data-error="true"]{background:#561f2d}
 .map-empty{position:absolute;top:46%;left:clamp(16px,10vw,13vw);max-width:220px;padding:12px;border-radius:14px;color:#fff;background:#211820}
-.trip-options,.trip-history{padding:12px 0;color:#f8eaf2;font-size:13px;overflow-wrap:anywhere}
-.trip-options section,.trip-history li{padding:9px 0;border-top:1px solid #ffffff26}
-.trip-options p,.trip-history p{margin:4px 0 8px;line-height:1.45}
+.trip-options{padding:12px 0;color:#f8eaf2;font-size:13px;overflow-wrap:anywhere}
+.trip-options section{padding:9px 0;border-top:1px solid #ffffff26}
+.trip-options p{margin:4px 0 8px;line-height:1.45}
 .trip-options button{margin:4px 0}
-.trip-history summary{cursor:pointer;font-weight:600}
+.trip-history{height:min(240px,32vh);max-height:240px;overflow-y:auto;overscroll-behavior:contain;pointer-events:none;scrollbar-width:none;-webkit-mask-image:linear-gradient(to bottom,transparent 0%,black 35%,black 100%);mask-image:linear-gradient(to bottom,transparent 0%,black 35%,black 100%)}
+body:not(.map-mode) .trip-history{display:none}
+.trip-history::-webkit-scrollbar{display:none}
+.trip-history ol{display:flex;flex-direction:column;justify-content:flex-end;gap:7px;min-height:100%;overflow-wrap:anywhere}
+.trip-history li{align-self:flex-start;max-width:94%;padding:8px 10px;border-radius:12px;background:rgba(15,23,42,.72);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.1);pointer-events:auto;animation:chatMessageIn .24s ease-out both}
+.trip-history li.is-user{align-self:flex-end}
+.trip-history li strong{display:block;margin-bottom:2px;color:#ffd08a;font-size:11px;font-weight:700}
+.trip-history li.is-user strong{color:#e2e8f0}
+.trip-history li p{margin:0;color:#fff;font-size:13px;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere}
+@keyframes chatMessageIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
 .stop-body{overflow-wrap:anywhere}
 .stop-actions a{color:#ffe0f1;text-decoration:none;font-size:11px}
 .sb-handle{width:100%;background:transparent;border:0}
@@ -176,6 +196,7 @@ body.map-mode .tour-account{right:436px}
   .tour-account button{padding:7px 9px;font-size:11px}
   .sidebar{bottom:82px;max-height:calc(100dvh - 145px)}
   .map-empty{top:22%;left:16px}
+  .trip-history{height:min(210px,28vh);max-height:210px}
 }
 """
 s = s.replace("</style>", EXTRA_CSS + "\n</style>", 1)
@@ -236,6 +257,9 @@ APP_HTML = """
     <button type="button" class="chip" data-q="Lập lịch ăn ở Hà Nội ngày 28/11/2026, ngân sách 300k và có bữa nhẹ.">Thêm bữa nhẹ · 300k</button>
   </div>
   <p id="tourStatus" class="tour-status" role="status" aria-live="polite" hidden></p>
+  <div id="tripHistory" class="trip-history" role="log" aria-label="Tin nhắn gần đây" aria-live="polite" hidden>
+    <ol id="turnHistory"></ol>
+  </div>
   <form class="prompt-bar" id="promptForm">
     <span class="prompt-icon" aria-hidden="true">🍜</span>
     <input id="promptInput" type="text" aria-label="Yêu cầu lịch ăn uống"
@@ -263,10 +287,6 @@ APP_HTML = """
     <div class="sb-stops">
       <div id="sbStops"></div>
       <div id="tripOptions" class="trip-options" hidden></div>
-      <details id="tripHistory" class="trip-history" hidden>
-        <summary>Tin nhắn gần đây</summary>
-        <ol id="turnHistory"></ol>
-      </details>
     </div>
     <a class="sb-nav" id="btnGMap" target="_blank" rel="noopener noreferrer" hidden>Mở trên Google Maps</a>
     <div class="sb-foot">

@@ -27,6 +27,8 @@ let busy = false;
 let signingIn = false;
 let authGeneration = 0;
 let createAttempt;
+let renderedHistoryChatId = null;
+let renderedHistoryMessages = [];
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -210,13 +212,29 @@ function renderOptions(record) {
 }
 
 function renderHistory(messages) {
-  ui.turnHistory.replaceChildren();
-  ui.tripHistory.hidden = !messages.length;
-  for (const { role, content } of messages) {
-    const row = element("li");
-    row.append(element("strong", role === "user" ? "Bạn" : "Foodtour"),
+  const feed = ui.tripHistory;
+  const chatId = chat?.id ?? null;
+  const samePrefix = renderedHistoryChatId === chatId
+    && renderedHistoryMessages.length <= messages.length
+    && renderedHistoryMessages.every((previous, index) =>
+      previous.role === messages[index]?.role && previous.content === messages[index]?.content);
+  const followLatest = !renderedHistoryMessages.length
+    || feed.scrollHeight - feed.scrollTop - feed.clientHeight < 28;
+  const startAt = samePrefix ? renderedHistoryMessages.length : 0;
+
+  if (!samePrefix) ui.turnHistory.replaceChildren();
+  feed.hidden = !messages.length;
+  for (const { role, content } of messages.slice(startAt)) {
+    const row = element("li", null, role === "user" ? "is-user" : "is-assistant");
+    row.append(element("strong", role === "user" ? "B\u1ea1n" : "Foodtour"),
       element("p", role === "user" ? content : describe(content)));
     ui.turnHistory.append(row);
+  }
+
+  renderedHistoryChatId = chatId;
+  renderedHistoryMessages = messages.map(({ role, content }) => ({ role, content }));
+  if (messages.length && (!samePrefix || followLatest)) {
+    requestAnimationFrame(() => { feed.scrollTop = feed.scrollHeight; });
   }
 }
 
