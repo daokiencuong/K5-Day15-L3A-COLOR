@@ -64,7 +64,7 @@ body.map-mode .sidebar{transform:translateX(0);transition-delay:.12s}
 .sb-handle{display:none}
 .sb-head{padding:22px 22px 14px;border-bottom:1px solid rgba(255,255,255,.08)}
 .sb-kicker{font-size:11px;font-weight:600;letter-spacing:.26em;text-transform:uppercase;color:#F5C542;margin-bottom:8px}
-.sb-title{font-family:'Baloo 2',Poppins,sans-serif;font-weight:800;font-size:26px;line-height:1.15;color:#fff;letter-spacing:-.01em}
+.sb-title{font-family:'Google Sans',sans-serif;font-weight:800;font-size:26px;line-height:1.15;color:#fff;letter-spacing:-.01em}
 .sb-summary{margin-top:8px;font-size:13.5px;line-height:1.55;color:rgba(255,255,255,.78);font-weight:300}
 .sb-stats{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .sb-stat{font-size:11.5px;font-weight:500;color:#fff;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.1);padding:5px 10px;border-radius:999px}

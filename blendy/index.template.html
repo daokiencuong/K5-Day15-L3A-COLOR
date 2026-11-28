@@ -1,17 +1,16 @@
 <!doctype html>
-<html lang="en">
+<html lang="vi">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2">
 <title>Blendy — Real fruit smoothies</title>
 <style>
-@font-face{font-family:Poppins;font-weight:500;src:url(__F500__) format('woff2');font-display:swap}
-@font-face{font-family:Poppins;font-weight:600;src:url(__F600__) format('woff2');font-display:swap}
-@font-face{font-family:Poppins;font-weight:700;src:url(__F700__) format('woff2');font-display:swap}
-@font-face{font-family:'Baloo 2';font-weight:800;src:url(__FBALOO__) format('woff2');font-display:swap}
+@font-face{font-family:'Google Sans';font-style:normal;font-weight:100 900;font-display:swap;src:url("_fonts/GoogleSans-VariableFont_GRAD,opsz,wght.woff2") format('woff2')}
+@font-face{font-family:'Google Sans';font-style:italic;font-weight:100 900;font-display:swap;src:url("_fonts/GoogleSans-Italic-VariableFont_GRAD,opsz,wght.woff2") format('woff2')}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0;overflow:hidden}
-body{background:#C2B0DC;font-family:Poppins,system-ui,sans-serif;color:#fff;-webkit-font-smoothing:antialiased;touch-action:pan-y}
+body{background:#C2B0DC;font-family:'Google Sans',system-ui,sans-serif;color:#fff;-webkit-font-smoothing:antialiased;touch-action:pan-y}
 :root{--u:1px;--n:1px}
 .stage{position:fixed;inset:0;overflow:hidden;user-select:none;-webkit-user-select:none}
 .slide{position:absolute;inset:0;overflow:hidden;display:none}
@@ -19,7 +18,7 @@ body{background:#C2B0DC;font-family:Poppins,system-ui,sans-serif;color:#fff;-web
 .frame{position:absolute;width:calc(var(--u)*1440);height:calc(var(--u)*900);left:calc(50% - var(--u)*720);top:calc(50% - var(--u)*450)}
 body.mobile .frame{top:calc(50% - var(--u)*450 + 8px)}
 .layer{position:absolute;inset:0;will-change:transform}
-.word{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;font-family:Poppins;font-weight:700;line-height:1;color:#fff}
+.word{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;font-family:'Google Sans';font-weight:700;line-height:1;color:#fff}
 .shadow-el{position:absolute;border-radius:50%;background:radial-gradient(closest-side,rgba(60,40,80,.22),rgba(60,40,80,0));filter:blur(calc(var(--u)*4))}
 .piece{position:absolute}
 .piece-inner{width:100%;height:100%;background-repeat:no-repeat}
@@ -29,7 +28,7 @@ body.mobile .frame{top:calc(50% - var(--u)*450 + 8px)}
 .ui{position:fixed;inset:0;z-index:10;pointer-events:none}
 .ui a,.ui button{pointer-events:auto;background:none;border:0;color:#fff;font-family:inherit;text-shadow:0 1px 6px rgba(90,70,40,.18);cursor:pointer}
 .header{position:absolute;left:calc(var(--n)*50);right:calc(var(--n)*50);top:calc(var(--n)*26);height:calc(var(--n)*50);display:flex;align-items:center}
-.logo{font-family:'Baloo 2',Poppins,sans-serif;font-weight:800;font-size:calc(var(--n)*51);letter-spacing:-.02em;line-height:1;text-decoration:none}
+.logo{font-family:'Google Sans',sans-serif;font-weight:800;font-size:calc(var(--n)*51);letter-spacing:-.02em;line-height:1;text-decoration:none}
 .tabs{position:absolute;left:50%;transform:translateX(-50%);display:flex;gap:calc(var(--n)*88);font-size:calc(var(--n)*21);font-weight:500;align-items:center}
 .tab{padding:calc(var(--n)*6) 0;white-space:nowrap}
 .underline{position:absolute;bottom:calc(var(--n)*-2);left:0;height:2px;background:#fff;border-radius:2px;transition:transform .6s cubic-bezier(.65,0,.35,1),width .6s cubic-bezier(.65,0,.35,1)}
@@ -187,7 +186,7 @@ let ink100={};
 function measureFonts(){
   const ctx=document.createElement('canvas').getContext('2d');
   NAMES.forEach(n=>{
-    ctx.font='700 100px Poppins';
+    ctx.font='700 100px "Google Sans"';
     const m=ctx.measureText(n);
     ink100[n]=m.actualBoundingBoxLeft+m.actualBoundingBoxRight;
   });

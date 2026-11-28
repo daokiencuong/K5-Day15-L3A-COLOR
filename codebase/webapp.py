@@ -22,7 +22,7 @@ STATIC = {
     "/tour-map.js": ("tour-map.js", "text/javascript"),
 }
 WEB_DIR = Path(__file__).resolve().parents[1] / "blendy"
-ASSETS = re.compile(r"/(?:sheets/[A-Za-z0-9_-]+\.png|_fonts/[A-Za-z0-9_-]+\.woff2)")
+ASSETS = re.compile(r"/(?:favicon\.svg|sheets/[A-Za-z0-9_-]+\.png|_fonts/[A-Za-z0-9_,-]+\.woff2)")
 
 
 class ApiError(Exception):
@@ -159,7 +159,8 @@ def make_handler(project, answer, planner):
                     asset = WEB_DIR / path[1:]
                     if not asset.is_file():
                         raise ApiError(404, "Không tìm thấy tài nguyên.")
-                    self.send(200, asset.read_bytes(), "image/png" if path.endswith(".png") else "font/woff2")
+                    content_type = "image/svg+xml" if path.endswith(".svg") else "image/png" if path.endswith(".png") else "font/woff2"
+                    self.send(200, asset.read_bytes(), content_type)
                     return
                 if self.command == "GET" and path == "/api/config":
                     self.send_json(200, {"url": project.url, "publishableKey": project.key,
