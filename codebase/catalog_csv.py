@@ -64,30 +64,36 @@ def average_price(price_range):
     return (low + high + 1) // 2
 
 
-def as_venue(row):
-    if not row["name"] or normalized(row["operating_days"]).replace(" ", "") not in {"thuhai–chunhat", "thuhai-chunhat"}:
-        return None
-    prices, point = listing_price(row), listing_point(row)
-    if not prices or not point:
+def daily_opening_minutes(row):
+    if normalized(row["operating_days"]).replace(" ", "") not in {"thuhai–chunhat", "thuhai-chunhat"}:
         return None
     try:
         opening, closing = minutes(row["opening_time"]), minutes(row["closing_time"])
+    except ValueError:
+        return None
+    if closing == 0 and opening > 0:
+        closing = 24 * 60
+    return (opening, closing) if opening < closing else None
+
+
+def as_venue(row):
+    prices, point, hours = listing_price(row), listing_point(row), daily_opening_minutes(row)
+    if not row["name"] or not prices or not point or not hours:
+        return None
+    try:
         rating, reviews = float(row["google_rating"]), int(row["google_review_count"])
     except ValueError:
         return None
     if not (1 <= rating <= 5 and reviews >= 0):
         return None
-    if closing == 0 and opening > 0:
-        closing = 24 * 60
-    if closing <= opening:
-        return None
+    opening, closing = hours
     ward = hanoi_ward_name(row["ward"]) if row.get("ward") else address_ward(row["address"])
     return {"venue": row["name"], "category": row["category"].lstrip("· "), "address": row["address"] or None,
             "point": point, "opening": opening, "closing": closing, "price_range_vnd": prices,
             "rating": rating, "review_count": reviews, "ward": ward}
 
 
-def nearby_listings(rows, origin, radius_m, keyword, *, district=None, ward=None, resolve_venue=False):
+def nearby_listings(rows, origin, radius_m, keyword, *, district=None, ward=None, resolve_venue=False, meal_slot=None):
     listings = []
     for row in rows:
         point = listing_point(row)
@@ -116,6 +122,12 @@ def nearby_listings(rows, origin, radius_m, keyword, *, district=None, ward=None
             continue
         if ward and venue["ward"] != hanoi_ward_name(ward):
             continue
+        if meal_slot:
+            hours = daily_opening_minutes(venue["row"])
+            start, end = WINDOWS[meal_slot]
+            duration = 20 if meal_slot == "snack" else 30
+            if not hours or max(start, hours[0]) + duration > min(end, hours[1]):
+                continue
         distance = distance_m(point, venue["point"]) if point else None
         words = place_key(document(venue)).split()
         if (distance is not None and distance > radius_m) or not all(any(word.startswith(term) for word in words) for term in terms):
@@ -125,7 +137,18 @@ def nearby_listings(rows, origin, radius_m, keyword, *, district=None, ward=None
             continue
         seen.add(identity)
         matches.append((distance, venue))
-    matches.sort(key=lambda item: (item[0] if item[0] is not None else 0, place_key(item[1]["venue"])))
+    if meal_slot and point is None:
+        def meal_rank(item):
+            row = item[1]["row"]
+            try:
+                rating, reviews = float(row["google_rating"]), int(row["google_review_count"])
+            except ValueError:
+                rating, reviews = 0, 0
+            return (-rating if 1 <= rating <= 5 else 0, -max(0, reviews), place_key(item[1]["venue"]))
+
+        matches.sort(key=meal_rank)
+    else:
+        matches.sort(key=lambda item: (item[0] if item[0] is not None else 0, place_key(item[1]["venue"])))
     results = []
     for distance, venue in matches[:20]:
         row = venue["row"]

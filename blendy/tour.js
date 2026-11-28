@@ -196,6 +196,7 @@ function renderDiscovered(venue, index) {
   body.append(element("div", venue.name, "stop-venue"));
   if (venue.address) body.append(element("div", venue.address, "stop-why"));
   const facts = [venue.category, prices(venue.price_range_vnd), venue.rating == null ? "" : venue.rating + " sao"];
+  if (venue.hours?.length === 2) facts.push("Mở " + venue.hours.join("–"));
   body.append(element("div", facts.filter(Boolean).join(" · "), "stop-meta"));
   const href = mapUI.mapsLink([venue.coordinates]);
   if (href) {

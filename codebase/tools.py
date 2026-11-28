@@ -57,12 +57,12 @@ def lap_lich_quan_tham_khao(query, request, progress=None):
 
 
 @tool
-def tim_quan_theo_khu_vuc(keyword="", area=None, origin=None):
-    """Tìm quán · từ khóa, khu vực hoặc địa điểm tại Hà Nội · danh sách quán có tọa độ · chỉ đọc."""
+def tim_quan_theo_khu_vuc(keyword="", area=None, origin=None, meal_slot=None):
+    """Tìm quán · từ khóa, khu vực hoặc điểm xuất phát, tùy chọn lọc theo bữa · quán có tọa độ · chỉ đọc."""
     path = os.environ.get("FOODTOUR_CSV", "").strip()
     if not path or not Path(path).is_file():
         return None
     if origin:
-        return nearby_listings(read_csv(path), origin, 2000, keyword, resolve_venue=True)
+        return nearby_listings(read_csv(path), origin, 2000, keyword, resolve_venue=not meal_slot, meal_slot=meal_slot)
     scope = {"ward": area} if area and area.startswith("Phường ") else {"district": area}
-    return nearby_listings(read_csv(path), None, None, keyword, **scope)
+    return nearby_listings(read_csv(path), None, None, keyword, meal_slot=meal_slot, **scope)

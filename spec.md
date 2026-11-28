@@ -185,3 +185,4 @@ Ca `FT15` minh họa chờ hết mưa mới khởi hành. Ca `FT22` kiểm khả
 | 28/11/2026 | Hiển thị ghim quán tìm được và nhận món chỉ định theo bữa | Kết quả tìm quán có nút lên lịch. Planner kiểm riêng món, giờ và giá theo bữa trước khi trả lịch. |
 | 28/11/2026 | Xếp lịch theo khoảng giá và hiện trạng thái xử lý | Planner cộng giá trung bình từng quán để so mức chi dự kiến và hiển thị khoảng giá. Yêu cầu có trần chi kiểm bằng cận trên. |
 | 28/11/2026 | Nhận yêu cầu đổi món theo bữa trong lịch đang dùng | Giữ ngân sách và các bữa khác, kiểm món mới với giờ mở cửa và chế độ ăn, chờ khách chọn lịch trước khi áp dụng. |
+| 28/11/2026 | Nhận câu hỏi gợi ý quán theo bữa và khu vực, mở rộng cách nói đổi món | Lọc quán theo giờ mở cửa và hiện ghim. Yêu cầu nêu món trước hoặc sau tên bữa được áp dụng vào đúng bữa trong lịch. |

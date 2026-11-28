@@ -834,6 +834,60 @@ class WebChatChecks(unittest.TestCase):
         self.assertNotIn("500.000", reply["message"])
         self.assertEqual((chat["active"], chat["options"]), (original, []))
 
+    def test_meal_suggestions_understand_local_questions_and_filter_hours(self):
+        candidates = [
+            {**self.catalog[0], "name": "Phở mở sớm", "address": "1 Hàng Mẫu, Hoàn Kiếm, Hà Nội"},
+            {**self.catalog[1], "name": "Quán mở muộn", "address": "2 Hàng Mẫu, Hoàn Kiếm, Hà Nội", "opening_time": "10:15"},
+            {**self.catalog[2], "name": "Quán Khác Quận", "address": "3 Phố Mẫu, Cầu Giấy, Hà Nội"},
+        ]
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "places.csv"
+            with path.open("w", encoding="utf-8", newline="") as stream:
+                writer = csv.DictWriter(stream, fieldnames=candidates[0].keys())
+                writer.writeheader()
+                writer.writerows(candidates)
+            with patch.dict("os.environ", {"FOODTOUR_CSV": str(path)}), patch("agent.call_model", side_effect=AssertionError("the question is literal")):
+                chat = self.create("sáng tôi ở Hoàn kiếm thì ăn gì")[1]["chat"]
+                reply = json.loads(chat["messages"][-1]["content"])
+                self.assertEqual(reply["status"], "da_tim_quan")
+                self.assertIn("bữa sáng ở Quận Hoàn Kiếm", reply["search_headline"])
+                self.assertEqual([venue["name"] for venue in reply["venue_suggestions"]], ["Phở mở sớm"])
+                self.assertEqual(reply["venue_suggestions"][0]["coordinates"],
+                                 [float(candidates[0]["latitude"]), float(candidates[0]["longitude"])])
+                self.assertIsNone(chat["active"])
+                chat = self.turn(1, "Ở Hoàn Kiếm thì trưa ăn gì?")[1]["chat"]
+                lunch = json.loads(chat["messages"][-1]["content"])
+                self.assertEqual({venue["name"] for venue in lunch["venue_suggestions"]}, {"Phở mở sớm", "Quán mở muộn"})
+                chat = self.turn(2, "Ở Hoàn Kiếm thì viết code gì?")[1]["chat"]
+                self.assertEqual(json.loads(chat["messages"][-1]["content"])["status"], "tu_choi")
+
+    def test_partial_itinerary_changes_accept_natural_dish_requests(self):
+        original = self.create()[1]["chat"]["active"]
+        self.catalog[0].update(name="Sushi Mẫu", category="Sushi")
+        self.catalog[1].update(name="Phở Mẫu", category="Phở")
+        requests = (
+            ("tôi ăn sushi buổi tối", {"dinner": "sushi"}),
+            ("vẫn giữ lịch này nhưng thay bữa tối thành ăn phở", {"dinner": "phở"}),
+            ("Giữ nguyên bữa sáng, đổi bữa trưa thành ăn sushi và bữa tối thành ăn phở", {"lunch": "sushi", "dinner": "phở"}),
+        )
+        with patch("agent.call_model", side_effect=AssertionError("the affected meals are explicit")):
+            for revision, (request, expected) in enumerate(requests, 1):
+                with self.subTest(request=request):
+                    chat = self.turn(revision, request)[1]["chat"]
+                    self.assertEqual(chat["active"], original)
+                    updated = json.loads(chat["messages"][-1]["content"])
+                    self.assertEqual(updated["trip_state"], "de_xuat", updated)
+                    self.assertEqual(updated["budget_remaining_vnd"], original["budget_remaining_vnd"])
+                    self.assertEqual(updated["trip_date"], original["trip_date"])
+                    for before, after in zip(original["itinerary"], updated["itinerary"], strict=True):
+                        slot = before["meal_slot"]
+                        if slot in expected:
+                            self.assertEqual(after["dish"], expected[slot])
+                        else:
+                            self.assertEqual(after, before)
+            chat = self.turn(4, "Chọn lịch 1")[1]["chat"]
+            self.assertEqual(chat["active"]["itinerary"], updated["itinerary"])
+
     def test_vegetarian_typo_and_allergy_are_handled_separately(self):
         for venue in self.catalog[:3]:
             venue["category"] = "Đồ chay"
