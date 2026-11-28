@@ -4,7 +4,7 @@ Trong sản phẩm, Claude Sonnet 5.5 trích xuất ràng buộc từ câu khác
 
 Trong CP4, Codex hỗ trợ chạy và kiểm kết quả hai lượt đánh giá, tổng hợp mô phỏng 50 phiên, cập nhật spec và dựng slide HTML/PDF. Số liệu lấy từ CSV, trace và các nguồn có dẫn link trong hồ sơ. [Báo cáo đánh giá](../eval/report.md) · [Chi phí](../cost/cost-estimate.md).
 
-Sau CP4, Codex hỗ trợ tái hiện các câu nhập bị hiểu sai trong luồng đổi lịch, sửa mã và viết kiểm thử hồi quy. Codex cũng hỗ trợ soạn reflection của Nguyễn Lâm Hoàng bằng cách đối chiếu lịch sử commit và kết quả thật của FT26. [Kiểm thử web](../tests/test_webapp.py) · [Reflection](../reflection/nguyen-lam-hoang.md).
+Sau CP4, Codex hỗ trợ tái hiện các câu nhập bị hiểu sai trong luồng đổi lịch, sửa mã và viết kiểm thử hồi quy. Codex cũng hỗ trợ soạn reflection của Nguyễn Lâm Hoàng bằng cách đối chiếu lịch sử commit và kết quả thật của FT26. [Kiểm thử web](../tests/test_webapp.py) · [Reflection](../reflection/nguyenlamhoang.md).
 
 README của nhóm có mục "Dùng AI vào việc gì" (2–3 dòng, bắt buộc). Ghi chi tiết vào bảng dưới đây.
 

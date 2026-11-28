@@ -189,4 +189,4 @@ Ca `FT15` minh họa chờ hết mưa mới khởi hành. Ca `FT22` kiểm khả
 | 28/11/2026, 16:11 | Nhận câu hỏi gợi ý quán theo bữa và khu vực, mở rộng cách nói đổi món (`8f5b85e`) | Lọc quán theo giờ mở cửa và hiện ghim. Câu nêu món trước hoặc sau tên bữa được áp dụng vào đúng bữa trong lịch. |
 | 28/11/2026, 16:25 | Nhận yêu cầu tìm cùng một món ở nhiều khu vực Hà Nội (`1ca04e0`) | Trả kết quả theo từng khu vực và báo nơi thiếu dữ liệu. Khi lập lịch, hỏi khu vực ưu tiên nếu khách chưa chọn. |
 | 28/11/2026, 16:35 | Sửa đổi một hoặc nhiều bữa, thêm bữa nhẹ và khôi phục bữa (`002cca5`) | Giữ các quán và giờ còn lại, tính lại chặng đi và giá. Khoảng giá có dạng hai năm liên tiếp được đánh dấu chưa xác minh. |
-| 28/11/2026 | Hoàn thiện mục hồ sơ cuối và reflection của Nguyễn Lâm Hoàng | Đưa các tài liệu chấm về một mục trong README. Reflection liên kết phần việc, commit và ca FT26. [Reflection](reflection/nguyen-lam-hoang.md). |
+| 28/11/2026 | Hoàn thiện mục hồ sơ cuối và reflection của Nguyễn Lâm Hoàng | Đưa các tài liệu chấm về một mục trong README. Reflection liên kết phần việc, commit và ca FT26. [Reflection](reflection/nguyenlamhoang.md). |
