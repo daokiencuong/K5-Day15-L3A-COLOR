@@ -79,6 +79,10 @@ body.mobile .arrow svg{width:24px;height:24px}
 .prompt-go:hover:not(:disabled){filter:brightness(1.15)}
 .prompt-go:active:not(:disabled){transform:scale(.94)}
 .prompt-go:disabled{opacity:.55;cursor:default}
+.tour-loading:not([hidden]){display:flex;align-items:center;align-self:flex-start;gap:8px;margin:0;padding:8px 14px;border:1px solid #79576d;border-radius:999px;background:#31202e;color:#fff5ea;font-size:14px;font-weight:650;box-shadow:0 3px 10px #21182030}
+.tour-loading::before{content:"";width:12px;height:12px;border:2px solid #e4abce66;border-top-color:#ffe3a2;border-radius:50%;animation:tour-loading-spin .8s linear infinite}
+@keyframes tour-loading-spin{to{transform:rotate(1turn)}}
+@media (prefers-reduced-motion:reduce){.tour-loading::before{animation:none}}
 body.map-mode .chips{display:none}
 body.map-mode .prompt-tools{justify-content:flex-start}
 body.map-mode .prompt-wrap{left:24px;transform:none;bottom:24px;width:min(420px,calc(100vw - 480px));align-items:stretch}
@@ -216,7 +220,7 @@ body.map-mode .tour-account{right:436px}
 .tour-library li button[aria-current="true"]{background:#4a2c45}
 .tour-library button span{display:block;font-size:11px;opacity:.76;margin-top:4px}
 .tour-status{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-.map-empty{position:absolute;top:46%;left:clamp(16px,10vw,13vw);max-width:220px;padding:12px;border-radius:14px;color:#fff;background:#211820}
+.map-empty{position:absolute;top:18%;left:clamp(16px,10vw,13vw);max-width:220px;padding:12px;border-radius:14px;color:#fff;background:#211820}
 .trip-options{padding:12px 0;color:#f8eaf2;font-size:13px;overflow-wrap:anywhere}
 .trip-options section{padding:9px 0;border-top:1px solid #ffffff26}
 .trip-options p{margin:4px 0 8px;line-height:1.45}
@@ -243,6 +247,9 @@ body:not(.map-mode) .trip-history{display:none}
 .nearby-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end}
 .nearby-form label{display:grid;gap:5px;font-size:13px}
 .nearby-keyword{grid-column:1/-1}
+.nearby-scope{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:0;margin:0;border:0;min-width:0}
+.nearby-scope label{min-width:0}
+.nearby-note{grid-column:1/-1;margin:0;color:#dccbd8;font-size:12px}
 .nearby-form input,.nearby-form select{width:100%;min-width:0;min-height:42px;padding:8px 10px;border:1px solid #79576d;border-radius:10px;background:#31202e;color:inherit;font:inherit;font-size:16px;color-scheme:dark}
 .nearby-form input::placeholder{color:#dccbd8}
 .nearby-actions{grid-column:1/-1;display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap}
@@ -340,6 +347,7 @@ body:not(.map-mode) .trip-history{display:none}
   <div id="tripHistory" class="trip-history" role="log" aria-label="Tin nhắn gần đây" aria-live="polite" hidden>
     <ol id="turnHistory"></ol>
   </div>
+  <p id="tourLoading" class="tour-loading" role="status" hidden>Đang xử lý yêu cầu…</p>
   <form class="prompt-bar" id="promptForm">
     <span class="prompt-icon" aria-hidden="true">🍜</span>
     <input id="promptInput" type="text" aria-label="Yêu cầu lịch ăn uống"
@@ -350,13 +358,29 @@ body:not(.map-mode) .trip-history{display:none}
 
 <dialog class="nearby-dialog" id="nearby" aria-labelledby="nearbyTitle">
   <div class="nearby-head">
-    <h2 id="nearbyTitle">Tìm quán gần đây</h2>
+    <h2 id="nearbyTitle">Tìm quán ở Hà Nội</h2>
     <button type="button" class="nearby-close" id="closeNearby" aria-label="Đóng tìm quán" autofocus>×</button>
   </div>
   <form class="nearby-form" id="nearbyForm">
     <label class="nearby-keyword">Tên quán hoặc món
-      <input type="search" id="nearbyKeyword" maxlength="100" placeholder="Ví dụ: bún chả">
+      <input type="search" id="nearbyKeyword" maxlength="100" placeholder="Ví dụ: phở, cơm tấm">
     </label>
+    <label class="nearby-keyword">Cách tìm
+      <select id="nearbyMode">
+        <option value="area">Theo quận hoặc phường</option>
+        <option value="radius">Quanh một điểm</option>
+      </select>
+    </label>
+    <fieldset class="nearby-scope" id="nearbyAreaFields" aria-label="Khu vực tìm">
+      <label>Quận, huyện theo địa chỉ cũ
+        <select id="nearbyDistrict"><option value="">Tất cả quận, huyện</option></select>
+      </label>
+      <label>Phường
+        <select id="nearbyWard"><option value="">Tất cả phường</option></select>
+      </label>
+      <p class="nearby-note">Có thể chọn riêng quận, huyện hoặc phường.</p>
+    </fieldset>
+    <fieldset class="nearby-scope" id="nearbyRadiusFields" aria-label="Tìm trong bán kính" hidden disabled>
     <label>Tìm quanh
       <input type="text" id="nearbyOrigin" value="Hồ Hoàn Kiếm" list="nearbyPlaces" maxlength="160" required>
     </label>
@@ -375,8 +399,9 @@ body:not(.map-mode) .trip-history{display:none}
         <option value="10000">10 km</option>
       </select>
     </label>
+    </fieldset>
     <div class="nearby-actions">
-      <button type="button" class="chip" id="nearbyLocation">Dùng vị trí của tôi</button>
+      <button type="button" class="chip" id="nearbyLocation" hidden>Dùng vị trí của tôi</button>
       <button type="submit" class="chip nearby-submit" id="nearbySearch">Tìm quán</button>
     </div>
   </form>
@@ -404,7 +429,7 @@ body:not(.map-mode) .trip-history{display:none}
       <div id="tripOptions" class="trip-options" hidden></div>
     </div>
     <a class="sb-nav" id="btnGMap" target="_blank" rel="noopener noreferrer" hidden>Mở trên Google Maps</a>
-    <div class="sb-foot">
+    <div class="sb-foot" id="tripFooter">
       <button type="button" class="sb-btn" id="btnEdit">Sửa lịch</button>
       <button type="button" class="sb-btn primary" id="btnShare">Sao chép link lịch</button>
     </div>

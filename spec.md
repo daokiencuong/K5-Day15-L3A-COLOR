@@ -1,6 +1,6 @@
 # AI SPEC · Foodtour Hà Nội một ngày · Nhóm COLOR
 
-Track C · Mini Hackathon AI20K · Hồ sơ CP4
+Track C · Mini Hackathon AI20K · Hồ sơ cuối
 
 ## §0. Phạm vi
 
@@ -151,7 +151,7 @@ Ca `FT15` minh họa chờ hết mưa mới khởi hành. Ca `FT22` kiểm khả
 - Rủi ro với khách gồm đến khi quán đóng, vượt ngân sách hoặc đánh giá sai điều kiện chặng. Giờ bán theo món, giá theo suất và dữ liệu gần thời điểm đi vẫn cần xác minh ở danh mục quán thực tế. Hai lượt benchmark đánh giá riêng trên danh mục cố định.
 
 ## §10. Phân công & changelog
-- Theo [TEAMS.md](TEAMS.md), Đào Kiên Cường điều phối và chốt lát cắt. Vũ Xuân Trường phụ trách nguồn địa điểm, giờ bán và giá. Nguyễn Tuấn Quang tổng hợp bằng chứng người dùng. Nguyễn Lâm Hoàng phụ trách thiết kế luồng và tiêu chí đánh giá.
+- Đào Kiên Cường là đội trưởng, phụ trách thu thập danh mục quán và hỗ trợ giao diện. Vũ Xuân Trường xây dựng giao diện. Nguyễn Tuấn Quang và Nguyễn Lâm Hoàng phụ trách backend và agent. [Phân công nhóm](TEAMS.md).
 - Claude trích xuất yêu cầu khi chạy thử. Codex hỗ trợ đối chiếu nguồn, chạy lệnh đánh giá và mô phỏng, tổng hợp kết quả, cập nhật hồ sơ và dựng slide. Bộ chấm bằng Python đọc đầu ra và trace thật. [Khai báo dùng AI](docs/ai-usage.md).
 - Nhật ký thay đổi — **mọi thay đổi sau CP2 19:30 Thứ Sáu 27/11 phải có dòng ở đây**:
 
@@ -173,6 +173,7 @@ Ca `FT15` minh họa chờ hết mưa mới khởi hành. Ca `FT22` kiểm khả
 | 28/11/2026, sau CP2 | Bỏ dòng mô tả nguồn ở lịch đã lưu | Khung lịch hiển thị các bữa, giá và thời gian đi bộ. Chat giữ thông báo về lịch và nguyên nhân khi chưa xếp được. |
 | 28/11/2026, sau CP2 | Chỉnh thanh nhập và các nút tài khoản | Dấu focus ôm quanh thanh nhập. Các nút gợi ý, gửi và tài khoản dễ phân biệt trên nền sáng và màn hình nhỏ. |
 | 28/11/2026, sau CP2 | Tìm quán trong bán kính trên web | Khách lọc theo từ khóa và khoảng cách đường chim bay, mở chi tiết quán và chỉ đường qua Google Maps. |
+| 28/11/2026, sau CP2 | Tìm theo quận và phường, nhận yêu cầu viết tắt và ăn chay | Nhận tên món kèm khu vực hoặc tên khu vực một mình. Lọc quán theo nhãn chay, hỏi rõ nguyên liệu khi khách nhắc dị ứng. Khi có lịch phù hợp với các điều kiện khác, báo mức ngân sách còn thiếu trước khi đề xuất tăng. |
 | 28/11/2026, trước CP4 | Đối chiếu ý định đặt bàn với câu gốc trong `6e84603` | Lượt 1 từ chối nhầm FT08, FT13, FT22 và FT26. Lượt 2 xác nhận cả bốn ca đạt và FT11 vẫn từ chối. |
 | 28/11/2026, trước CP4 | Chạy lượt 2, đo chi phí và hoàn thiện slide demo | Ghi kết quả, trace, giả định chi phí và giới hạn của lần đo. |
 
@@ -180,4 +181,12 @@ Ca `FT15` minh họa chờ hết mưa mới khởi hành. Ca `FT22` kiểm khả
 
 | Thời điểm | Đổi gì | Vì sao |
 |---|---|---|
-|  |  |  |
+| 28/11/2026, 14:53 | Thêm cột request AI/task thành công vào slide và báo cáo chi phí (`1bd46a5`) | Làm rõ mẫu số của phép tính bằng 75 lượt gọi model, 50 phiên và tỷ lệ đạt 30/30 của lượt 2. |
+| 28/11/2026, 14:59 | Nhận khu vực, món ăn và ngân sách khách nhập (`c43230d`) | Hiểu câu ngắn như “phở Cầu Giấy”, hỗ trợ ăn chay và báo thiếu dữ liệu giá hoặc thành phần khi cần. |
+| 28/11/2026, 15:14 | Hiển thị ghim quán tìm được và nhận món chỉ định theo bữa (`e47fc65`) | Kết quả tìm quán có nút lên lịch. Planner kiểm riêng món, giờ và giá theo bữa trước khi trả lịch. |
+| 28/11/2026, 15:40 | Xếp lịch theo khoảng giá và hiện trạng thái xử lý (`6b5bf28`, `b5fc51a`) | Planner cộng giá trung bình từng quán để so mức chi dự kiến và hiển thị khoảng giá. Yêu cầu có trần chi kiểm bằng cận trên. |
+| 28/11/2026, 15:54 | Nhận yêu cầu đổi món theo bữa trong lịch đang dùng (`8c00fb9`) | Giữ ngân sách và các bữa khác, kiểm món mới với giờ mở cửa và chế độ ăn, chờ khách chọn lịch trước khi áp dụng. |
+| 28/11/2026, 16:11 | Nhận câu hỏi gợi ý quán theo bữa và khu vực, mở rộng cách nói đổi món (`8f5b85e`) | Lọc quán theo giờ mở cửa và hiện ghim. Câu nêu món trước hoặc sau tên bữa được áp dụng vào đúng bữa trong lịch. |
+| 28/11/2026, 16:25 | Nhận yêu cầu tìm cùng một món ở nhiều khu vực Hà Nội (`1ca04e0`) | Trả kết quả theo từng khu vực và báo nơi thiếu dữ liệu. Khi lập lịch, hỏi khu vực ưu tiên nếu khách chưa chọn. |
+| 28/11/2026, 16:35 | Sửa đổi một hoặc nhiều bữa, thêm bữa nhẹ và khôi phục bữa (`002cca5`) | Giữ các quán và giờ còn lại, tính lại chặng đi và giá. Khoảng giá có dạng hai năm liên tiếp được đánh dấu chưa xác minh. |
+| 28/11/2026 | Hoàn thiện mục hồ sơ cuối và reflection của Nguyễn Lâm Hoàng | Đưa các tài liệu chấm về một mục trong README. Reflection liên kết phần việc, commit và ca FT26. [Reflection](reflection/nguyenlamhoang.md). |

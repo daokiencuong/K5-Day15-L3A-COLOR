@@ -1,7 +1,3 @@
-Để chạy tìm quán theo embedding trên CSV cục bộ, cài thêm `python -m pip install -r requirements.txt`. Lần đầu cần tải mô hình embedding. Luồng benchmark chạy được bằng thư viện chuẩn. [Hướng dẫn terminal CP3](docs/cp3.md).
-
-Để tiếp tục chat và lịch sau khi đóng terminal, xem [thiết lập Supabase cho COLOR](docs/supabase.md).
-
 # COLOR · Hà Nội Ăn Gì?
 
 **Hồ sơ CP4.** Lượt 1 đạt 26/30, lượt 2 đạt 30/30, cả hai có 0 lịch vi phạm. [Spec](spec.md) · [Báo cáo đánh giá](eval/report.md) · [Mô phỏng 50 phiên](cost/cost-estimate.md) · [Slide PDF](demo-slides.pdf) · [Video demo](https://drive.google.com/file/d/1Ybq5dYuIefStmGW4xqGBCsw5ogdRLEVJ/view?usp=sharing).
@@ -9,6 +5,30 @@
 **Thành viên, lớp, track:** xem [TEAMS.md](TEAMS.md). **Điền TEAMS.md đúng format**: khi chấm và đánh giá, BTC quét file này để ghép điểm cho từng người.
 
 *Lát cắt = phần nhỏ nhất làm xong được trong hackathon: một người dùng · một việc · một quyết định AI · một kết quả.*
+
+---
+
+## 0. Tạo repo nhóm từ khung này *(guide bước 1.0 — xoá mục này khi xong)*
+
+**Hai luật:** repo **mới, công khai (Public)** · tên `K5-Day15-<lớp>-<tên nhóm>`, vd `K5-Day15-L3A-StudyPulse` (tên nhóm viết liền, không dấu). Chép **nội dung bên trong** `starter-repo/` — `README.md`, `run.py` phải nằm ngay ở trang đầu repo.
+
+**(a) Không cần terminal — làm trên web GitHub**
+1. **New repository** → tên theo mẫu → **Public** → không tick thêm gì → tạo.
+2. Trên máy mở thư mục `starter-repo/`, **bật hiện file ẩn** (Mac Finder: `Cmd + Shift + .` · Windows: View → Show → Hidden items) để thấy `.gitignore`, `.env.example`.
+3. Trên repo vừa tạo: **Add file → Upload files** → **kéo thả** tất cả file và thư mục bên trong `starter-repo/` → **Commit changes**. Kéo thả mới giữ được thư mục con; lỗi vì nhiều file quá thì tải từng thư mục.
+4. Kiểm: có `.gitignore` chưa (hay thiếu nhất). Thiếu thì **Add file → Create new file**, tên `.gitignore`, dán nội dung từ máy.
+5. Từ giờ sửa file ngay trên web (biểu tượng bút chì → Commit). Phần code vẫn cần **một** người chạy được trên máy: trước mỗi lượt chạy tải **Code → Download ZIP** về thư mục mới (mang `.env` sang), chạy xong chỉ upload file kết quả và file vừa sửa; trong lúc đang chạy không ai sửa `eval/benchmark.csv` trên web.
+
+**(b) Dùng git**
+```bash
+git clone https://github.com/<tai-khoan>/K5-Day15-L3A-TenNhom.git
+cd K5-Day15-L3A-TenNhom
+cp -R ../duong-dan-toi/starter-repo/. .      # Windows PowerShell: Copy-Item -Recurse -Force ..\duong-dan-toi\starter-repo\* .
+git status                                   # không được có .env, data-btc/
+git add -A && git commit -m "Khung repo từ starter-repo" && git push
+```
+
+**Xong khi:** mở link repo bằng **cửa sổ ẩn danh** thấy được file (link nộp CP1) · đã mời thành viên (Settings → Collaborators) · đã điền `TEAMS.md` và `python run.py check` không báo gì ở phần "Kiểm TEAMS.md".
 
 ---
 
@@ -47,7 +67,7 @@ Gõ `dir` (Windows) hoặc `ls` (macOS / Linux): thấy `run.py` và `README.md`
 
 - Windows: gõ `python` mà mở Microsoft Store hoặc báo không có lệnh → dùng `py`. Chưa có Python: cài từ python.org, **tick "Add python.exe to PATH"**, mở lại PowerShell.
 - macOS: báo `command not found: python` là bình thường → dùng `python3`.
-- `python run.py` in ra "[câu trả lời giả — chưa nối model] …" là khung chạy đúng. Nối model thật: [docs/connect-model.md](docs/connect-model.md).
+- Dùng `MODEL_PROVIDER=fake` để chạy terminal với model giả. Điền cấu hình Claude trong `.env` cục bộ để chạy với model thật. [Hướng dẫn nối model](docs/connect-model.md).
 
 Trong README này lệnh viết là `python …`; máy nhóm cần `python3` hay `py` thì gõ thay.
 
@@ -56,6 +76,8 @@ Trong README này lệnh viết là `python …`; máy nhóm cần `python3` hay
 Bản web **Hà Nội Ăn Gì?** dùng Claude và CSV để xếp lịch, hiển thị các quán trên bản đồ và lưu lịch theo tài khoản Google trong Supabase. Tài liệu có lệnh cho Windows, macOS và Linux, mẫu `.env` và các bước kiểm thử tạo, mở lại và sửa lịch. [Thiết lập và kiểm thử web trên máy cá nhân](docs/supabase-web.md)
 
 `python codebase/app.py --web` mở web ngay khi đã có cấu hình Supabase. `python codebase/app.py --cli` mở terminal.
+
+Để chạy tìm quán theo embedding với danh mục CSV, cài thêm `python -m pip install -r requirements.txt`. Lần đầu cần tải mô hình embedding. [Hướng dẫn chạy danh mục quán thật](docs/cp3.md) · [Thiết lập Supabase](docs/supabase.md).
 
 ## Lệnh
 
@@ -99,9 +121,7 @@ Nhóm dùng stack khác (Node, Streamlit, notebook…): sửa hàm `run_app()` t
 
 ## Dùng AI vào việc gì
 
-2–3 dòng (bắt buộc): nhóm dùng công cụ AI nào để làm gì, người kiểm lại phần nào. Chi tiết: [docs/ai-usage.md](docs/ai-usage.md). Coding agent đọc [AGENTS.md](AGENTS.md).
-
-Claude trích xuất ngày, món, ngân sách và các ràng buộc khi chạy thử. Codex hỗ trợ chạy benchmark và mô phỏng chi phí, kiểm số từ trace, cập nhật đặc tả và dựng slide CP4.
+Claude trích xuất ngày, món, ngân sách và ràng buộc khi chạy thử. Codex hỗ trợ sửa luồng, viết kiểm thử, đối chiếu kết quả với trace và soạn hồ sơ. Các số đã công bố được đối chiếu với kết quả chạy và dữ liệu nguồn. [Khai báo dùng AI](docs/ai-usage.md) · [Quy ước repo](AGENTS.md).
 
 ## File mẫu — điền ở bước nào
 

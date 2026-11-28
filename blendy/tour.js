@@ -22,6 +22,7 @@ let auth;
 let session;
 let chat;
 let mapStops = [];
+let discovery = null;
 let nextOffset;
 let busy = false;
 let signingIn = false;
@@ -113,7 +114,7 @@ function setMapMode(show) {
 
 function prices(range, price) {
   if (Array.isArray(range)) {
-    return range[0] === range[1] ? money.format(range[0]) : range.map((value) => money.format(value)).join("–");
+    return range[0] === range[1] ? "khoảng " + money.format(range[0]) : range.map((value) => money.format(value)).join("–");
   }
   return price == null ? "" : money.format(price);
 }
@@ -187,6 +188,28 @@ function renderStop(meal, number, editable) {
   return row;
 }
 
+function renderDiscovered(venue, index) {
+  const number = index + 1;
+  const card = element("article", null, "stop-card");
+  const body = element("div", null, "stop-body");
+  card.append(element("span", number, "stop-no"), body);
+  body.append(element("div", venue.name, "stop-venue"));
+  if (venue.address) body.append(element("div", venue.address, "stop-why"));
+  const facts = [venue.category, prices(venue.price_range_vnd), venue.rating == null ? "" : venue.rating + " sao"];
+  if (venue.hours?.length === 2) facts.push("Mở " + venue.hours.join("–"));
+  body.append(element("div", facts.filter(Boolean).join(" · "), "stop-meta"));
+  const href = mapUI.mapsLink([venue.coordinates]);
+  if (href) {
+    const actions = element("div", null, "stop-actions");
+    const focus = element("button", "Xem trên bản đồ");
+    focus.type = "button";
+    focus.addEventListener("click", () => mapUI.focus(number));
+    actions.append(focus, link("Chỉ đường", href));
+    body.append(actions);
+  }
+  return card;
+}
+
 function parseReply(content) {
   try {
     return JSON.parse(content);
@@ -204,7 +227,9 @@ function describe(content) {
     .replace(/^CSV (chưa có|có) /u, "Danh mục quán $1 ")
     .replace(/^Chế độ này hỗ trợ lập lịch tham khảo ở Hà Nội\.$/u, "Mình hỗ trợ xếp lịch ăn uống ở Hà Nội.");
   const headline = message || (reply.trip_state === "de_xuat" ? "Đã xếp phương án đề xuất." : outcomes[reply.status]);
-  return [headline, reply.assumption_notice, ...(reply.next_steps ?? [])].filter(Boolean).join(" ") || content;
+  const total = reply.itinerary?.length && prices(reply.total_price_range_vnd);
+  const priceNote = total ? `Tiền món dự kiến ${total}.` : "";
+  return [headline, priceNote, reply.budget_notice, reply.assumption_notice, ...(reply.next_steps ?? [])].filter(Boolean).join(" ") || content;
 }
 
 function renderTurnStatus(record, saved) {
@@ -215,6 +240,8 @@ function renderTurnStatus(record, saved) {
   if (record?.cancel_pending) {
     status("Bạn có muốn hủy lịch đang dùng? Lịch sử chat vẫn được lưu.");
   } else if (reply?.status === "da_huy_lich") {
+    status(describe(last.content));
+  } else if (reply?.status === "da_tim_quan") {
     status(describe(last.content));
   } else if ((reply?.appointment || reply?.delay || reply?.backup) && record.options.length) {
     status(reply.message);
@@ -243,6 +270,13 @@ function renderOptions(record) {
     ui.tripOptions.hidden = false;
     return;
   }
+  if (discovery) {
+    if (discovery.can_plan ?? discovery.message?.includes("“Lên lịch”")) {
+      ui.tripOptions.append(command("Lên lịch ở khu vực này", "Lên lịch"));
+    }
+    ui.tripOptions.hidden = !ui.tripOptions.children.length;
+    return;
+  }
   for (const { number, plan } of record?.options ?? []) {
     const section = element("section");
     const meals = element("ul");
@@ -252,8 +286,9 @@ function renderOptions(record) {
     const area = plan.search_area?.venue_area;
     const heading = area ? "Phương án " + number + " · " + area : "Phương án " + number;
     section.append(element("h3", heading),
-      element("p", prices(plan.total_price_range_vnd, plan.total_price_vnd)), meals,
-      command("Chọn lịch " + number, "Chọn lịch " + number));
+      element("p", prices(plan.total_price_range_vnd, plan.total_price_vnd)));
+    if (plan.budget_notice) section.append(element("p", plan.budget_notice));
+    section.append(meals, command("Chọn lịch " + number, "Chọn lịch " + number));
     ui.tripOptions.append(section);
   }
   if (record?.suggestion) {
@@ -308,12 +343,13 @@ function renderHistory(messages) {
 }
 
 function renderActive() {
-  const plan = chat?.active;
+  const plan = discovery ? null : chat?.active;
   const remaining = plan?.itinerary ?? [];
   ui.sbStops.replaceChildren();
   ui.sbStats.replaceChildren();
   for (const meal of plan?.completed_meals ?? []) ui.sbStops.append(renderStop(meal, 0, false));
   remaining.forEach((meal, index) => ui.sbStops.append(renderStop(meal, index + 1, plan.status === "lich_tham_khao")));
+  for (const [index, venue] of (discovery?.venue_suggestions ?? []).entries()) ui.sbStops.append(renderDiscovered(venue, index));
   if (plan?.search_area?.venue_area) {
     ui.sbStats.append(element("span", "Khu vực " + plan.search_area.venue_area, "sb-stat"));
   }
@@ -324,25 +360,31 @@ function renderActive() {
   } else if (mapUI.getMode() === "drive" && mapStops.length) {
     ui.sbStats.append(element("span", "Thời gian lái xe sẽ được tính trên Google Maps", "sb-stat"));
   }
-  ui.sbTitle.textContent = plan ? "Lịch đã lưu" : "Lịch ăn uống";
+  ui.sbTitle.textContent = discovery ? "Quán tìm được" : plan ? "Lịch đã lưu" : "Lịch ăn uống";
   let summary = "";
-  if (plan?.status === "lich_hop_le") summary = "Lịch từ danh mục mẫu";
+  if (discovery) summary = discovery.search_headline || discovery.message;
+  else if (plan?.status === "lich_hop_le") summary = "Lịch từ danh mục mẫu";
   else if (plan?.status === "da_hoan_tat") summary = plan.message;
+  else if (plan?.budget_notice) summary = plan.budget_notice;
   else if (!plan) {
     const last = chat?.messages.at(-1);
     if (last?.role === "assistant") summary = describe(last.content);
   }
   ui.sbSummary.textContent = summary;
   ui.sbSummary.hidden = !summary;
-  const route = mapUI.mapsLink(mapStops.map((stop) => stop.point));
+  const route = plan && mapUI.mapsLink(mapStops.map((stop) => stop.point));
   ui.btnGMap.hidden = !route;
   if (route) ui.btnGMap.href = route;
   const hasPoints = mapStops.some((stop) => mapUI.hasPoint(stop.point));
-  ui.modeToggle.hidden = !hasPoints;
+  ui.modeToggle.hidden = !plan || !hasPoints;
+  ui.tripFooter.hidden = !plan;
 }
 
 function showChat(record, { saved = false } = {}) {
   chat = record;
+  const last = record?.messages.at(-1);
+  const reply = last?.role === "assistant" ? parseReply(last.content) : null;
+  discovery = reply?.status === "da_tim_quan" ? reply : null;
   createAttempt = undefined;
   const url = new URL(location.origin);
   if (chat) url.searchParams.set("chat", chat.id);
@@ -350,18 +392,18 @@ function showChat(record, { saved = false } = {}) {
   ui.promptInput.value = "";
   if (chat?.active?.status === "lich_tham_khao") ui.promptInput.placeholder = "Ví dụ: Đổi bữa trưa hoặc thêm bữa nhẹ";
   else ui.promptInput.placeholder = "Nhập ngày đi, ngân sách và món bạn thích";
-  mapStops = (chat?.active?.itinerary ?? []).map((meal, index) => ({
-    number: index + 1, label: (index + 1) + ". " + meal.venue, point: meal.coordinates,
+  const locations = discovery ? discovery.venue_suggestions : chat?.active?.itinerary;
+  mapStops = (locations ?? []).map((meal, index) => ({
+    number: index + 1, label: (index + 1) + ". " + (meal.venue || meal.name), point: meal.coordinates,
   }));
-  if (!autoLocationRequested && mapStops.some((stop) => mapUI.hasPoint(stop.point))) {
+  if (!discovery && !autoLocationRequested && mapStops.some((stop) => mapUI.hasPoint(stop.point))) {
     autoLocationRequested = true;
     locateUser();
   }
   setMapMode(Boolean(chat));
-  const mapped = mapUI.render(mapStops);
-  ui.mapEmpty.hidden = mapped || !chat;
-  ui.mapEmpty.textContent = mapStops.some((stop) => mapUI.hasPoint(stop.point))
-    ? "Bản đồ chưa tải được." : "Lịch này chưa có điểm ăn kèm tọa độ.";
+  const mapped = mapUI.render(mapStops, { route: !discovery });
+  ui.mapEmpty.hidden = mapped || !mapStops.some((stop) => mapUI.hasPoint(stop.point));
+  ui.mapEmpty.textContent = "Bản đồ chưa tải được. Bạn vẫn có thể mở Google Maps từ từng quán.";
   renderActive();
   renderOptions(chat);
   renderHistory(chat?.messages ?? []);
@@ -407,13 +449,17 @@ async function loadList(isCurrent, offset = 0) {
 
 async function sendTurn(text, isCurrent) {
   if (!text) return;
-  status("Đang xử lý yêu cầu…");
+  ui.tourLoading.hidden = false;
   let result;
-  if (chat) {
-    result = await request("/" + chat.id + "/turns", { request: text, revision: chat.revision });
-  } else {
-    if (createAttempt?.request !== text) createAttempt = { request: text, id: crypto.randomUUID() };
-    result = await request("", createAttempt);
+  try {
+    if (chat) {
+      result = await request("/" + chat.id + "/turns", { request: text, revision: chat.revision });
+    } else {
+      if (createAttempt?.request !== text) createAttempt = { request: text, id: crypto.randomUUID() };
+      result = await request("", createAttempt);
+    }
+  } finally {
+    if (isCurrent()) ui.tourLoading.hidden = true;
   }
   if (!isCurrent()) return;
   showChat(result.chat, { saved: true });
@@ -451,6 +497,7 @@ function showSession(next) {
   authGeneration += 1;
   signingIn = false;
   busy = false;
+  ui.tourLoading.hidden = true;
   status();
   ui.signIn.hidden = Boolean(session);
   ui.signOut.hidden = ui.btnLibrary.hidden = !session;

@@ -6,6 +6,7 @@
   let position = null;
   let pending = null;
   let locating = 0;
+  let areasRequest = null;
 
   function notice(message, error = false) {
     ui.nearbyStatus.textContent = message;
@@ -26,7 +27,8 @@
     const distance = venue.distance_m < 1000
       ? decimal.format(venue.distance_m) + " m"
       : decimal.format(venue.distance_m / 1000) + " km";
-    heading.append(element("span", distance, "nearby-distance"), element("strong", venue.name));
+    if (venue.distance_m != null) heading.append(element("span", distance, "nearby-distance"));
+    heading.append(element("strong", venue.name));
     const info = element("div", null, "nearby-details");
     const rating = venue.rating == null ? "" : decimal.format(venue.rating) + " sao";
     const reviews = venue.review_count == null ? "" : decimal.format(venue.review_count) + " lượt đánh giá";
@@ -53,26 +55,28 @@
     ui.nearbySearch.disabled = true;
     ui.nearbyResults.setAttribute("aria-busy", "true");
     notice("Đang tìm quán…");
+    const mode = ui.nearbyMode.value;
+    const scope = mode === "area"
+      ? { district: ui.nearbyDistrict.value, ward: ui.nearbyWard.value }
+      : { origin: position ?? ui.nearbyOrigin.value.trim(), radius_m: Number(ui.nearbyRadius.value) };
     try {
       const response = await fetch("/api/venues/nearby", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          origin: position ?? ui.nearbyOrigin.value.trim(),
-          keyword: ui.nearbyKeyword.value.trim(),
-          radius_m: Number(ui.nearbyRadius.value),
-        }),
+        body: JSON.stringify({ mode, keyword: ui.nearbyKeyword.value.trim(), ...scope }),
         signal: controller.signal,
       });
       const result = await response.json();
       if (pending !== controller) return;
       if (!response.ok) throw new Error(result.error || "Chưa tìm được quán. Bạn thử lại nhé.");
       if (!result.total) {
-        notice("Chưa thấy quán phù hợp quanh " + result.center + ". Thử đổi từ khóa hoặc tăng bán kính.");
+        const nextStep = mode === "area" ? "Thử bỏ bớt bộ lọc hoặc chọn khu vực khác." : "Thử đổi từ khóa hoặc tăng bán kính.";
+        notice("Chưa thấy quán phù hợp ở " + result.center + ". " + nextStep);
         return;
       }
       const count = result.venues.length === result.total ? result.total : result.venues.length + "/" + result.total;
-      notice(count + " quán quanh " + result.center + " · Khoảng cách đường chim bay");
+      notice(count + (mode === "area" ? " quán ở " : " quán quanh ") + result.center
+        + (mode === "radius" ? " · Khoảng cách đường chim bay" : ""));
       ui.nearbyResults.append(...result.venues.map(card));
     } catch (error) {
       if (pending === controller) notice(error instanceof TypeError ? "Chưa kết nối được. Bạn thử lại nhé." : error.message, true);
@@ -85,8 +89,24 @@
     }
   }
 
+  function loadAreas() {
+    areasRequest ??= fetch("/api/venues/areas").then(async response => {
+      if (!response.ok) throw new Error("Chưa tải được danh sách khu vực.");
+      const { districts, wards } = await response.json();
+      for (const district of districts) ui.nearbyDistrict.add(new Option(district, district));
+      for (const ward of wards) ui.nearbyWard.add(new Option(ward, ward));
+    }).catch(error => {
+      areasRequest = null;
+      throw error;
+    });
+    return areasRequest;
+  }
+
   ui.openNearby.addEventListener("click", () => {
     dialog.showModal();
+    loadAreas().catch(() => {
+      if (dialog.open) notice("Chưa tải được danh sách khu vực. Đóng và mở lại để thử lại.", true);
+    });
     if (ui.nearbyForm.checkValidity()) search();
   });
   ui.closeNearby.addEventListener("click", () => dialog.close());
@@ -102,10 +122,16 @@
     search();
   });
   ui.nearbyForm.addEventListener("input", event => {
-    if (event.target === ui.nearbyOrigin) {
-      position = null;
+    if (event.target === ui.nearbyOrigin) position = null;
+    if (event.target === ui.nearbyMode || event.target === ui.nearbyOrigin) {
       locating += 1;
       ui.nearbyLocation.disabled = false;
+    }
+    if (event.target === ui.nearbyMode) {
+      const radius = ui.nearbyMode.value === "radius";
+      ui.nearbyRadiusFields.hidden = ui.nearbyRadiusFields.disabled = !radius;
+      ui.nearbyAreaFields.hidden = ui.nearbyAreaFields.disabled = radius;
+      ui.nearbyLocation.hidden = !radius;
     }
     clearResults();
     notice("");

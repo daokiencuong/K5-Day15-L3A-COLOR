@@ -5,7 +5,7 @@ import os
 from functools import lru_cache
 from pathlib import Path
 
-from catalog_csv import plan_listings, read_csv
+from catalog_csv import nearby_listings, plan_listings, read_csv
 from conditions import check_conditions
 from tracing import tool
 
@@ -54,3 +54,15 @@ def lap_lich_quan_tham_khao(query, request, progress=None):
     if not path or not Path(path).is_file():
         return {"status": "thieu_du_lieu", "itinerary": [], "message": "Danh mục quán hiện chưa sẵn sàng. Bạn thử lại sau nhé."}
     return plan_listings(query, read_csv(path), request, progress)
+
+
+@tool
+def tim_quan_theo_khu_vuc(keyword="", area=None, origin=None, meal_slot=None):
+    """Tìm quán · từ khóa, khu vực hoặc điểm xuất phát, tùy chọn lọc theo bữa · quán có tọa độ · chỉ đọc."""
+    path = os.environ.get("FOODTOUR_CSV", "").strip()
+    if not path or not Path(path).is_file():
+        return None
+    if origin:
+        return nearby_listings(read_csv(path), origin, 2000, keyword, resolve_venue=not meal_slot, meal_slot=meal_slot)
+    scope = {"ward": area} if area and area.startswith("Phường ") else {"district": area}
+    return nearby_listings(read_csv(path), None, None, "", meal_slot=meal_slot, dish=keyword, **scope)

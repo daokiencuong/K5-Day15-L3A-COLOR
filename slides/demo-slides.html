@@ -171,14 +171,15 @@
 
   <section class="slide cost" aria-label="Mô phỏng chi phí">
     <h2>Chi phí model khi dùng thật</h2>
-    <p class="intro">50 phiên, seed 42, đo token trên Claude Sonnet 5.5. Dùng tỷ lệ đạt lượt 2 để tính chi phí mỗi task thành công.</p>
+    <p class="intro">50 phiên mô phỏng ghi nhận 75 lượt gọi Claude Sonnet 5.5. Mỗi phiên là một task.</p>
     <table class="compact">
-      <thead><tr><th>Mức giá model</th><th>USD/task thành công</th><th>100 khách/tháng</th><th>300 khách/tháng</th><th>1.000 khách/tháng</th></tr></thead>
+      <thead><tr><th>Mức giá model</th><th>Request AI/<br>task thành công</th><th>USD/<br>task thành công</th><th>100 khách/<br>tháng</th><th>300 khách/<br>tháng</th><th>1.000 khách/<br>tháng</th></tr></thead>
       <tbody>
-        <tr><td><strong>Claude Haiku 4.5</strong></td><td>$0.0035</td><td>$0.4394</td><td>$1.32</td><td>$4.39</td></tr>
-        <tr><td><strong>Claude Sonnet 4.6</strong></td><td>$0.0104</td><td>$1.32</td><td>$3.95</td><td>$13.18</td></tr>
+        <tr><td><strong>Claude Haiku 4.5</strong></td><td>1,5</td><td>$0.0035</td><td>$0.4394</td><td>$1.32</td><td>$4.39</td></tr>
+        <tr><td><strong>Claude Sonnet 4.6</strong></td><td>1,5</td><td>$0.0104</td><td>$1.32</td><td>$3.95</td><td>$13.18</td></tr>
       </tbody>
     </table>
+    <p class="small after-table"><strong>1,5 request AI/task thành công</strong> = 75 lượt gọi model ÷ (50 phiên × tỷ lệ đạt lượt 2 là 30/30).</p>
     <p class="small after-table">Ở mức 100 khách, chi phí model ước tính $0.4394 đến $1.32/tháng, so với 300 phút vướng mắc ước tính theo tháng ở §2. Cần đo thời gian tiết kiệm thật.</p>
     <p class="caption after-table">Áp hai bảng giá lên cùng lượng token đo được. Giá hạ tầng, dữ liệu và định tuyến nằm ngoài mô phỏng.</p>
     <footer><a href="https://github.com/daokiencuong/K5-Day15-L3A-COLOR/blob/main/cost/cost-estimate.md">Kết quả mô phỏng</a><a href="https://platform.claude.com/docs/en/about-claude/pricing">Giá Anthropic</a><span>06 / 08</span></footer>
