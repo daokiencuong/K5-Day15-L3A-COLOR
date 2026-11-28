@@ -7,11 +7,11 @@ const date = new Intl.DateTimeFormat("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", da
 const mealNames = { breakfast: "sáng", lunch: "trưa", snack: "nhẹ", dinner: "tối" };
 const outcomes = {
   lich_hop_le: "Đã xếp lịch từ danh mục mẫu.",
-  lich_tham_khao: "Đã xếp lịch tham khảo.",
+  lich_tham_khao: "Mình đã xếp lịch ăn cho bạn.",
   can_lam_ro: "Cần thêm thông tin để xếp lịch.",
   thieu_du_lieu: "Dữ liệu hiện tại chưa đủ để xếp lịch.",
   khong_kha_thi: "Chưa tìm được lịch phù hợp.",
-  khong_tim_duoc_lich_tham_khao: "Chưa tìm được lịch tham khảo phù hợp.",
+  khong_tim_duoc_lich_tham_khao: "Chưa tìm được lịch phù hợp.",
   tu_choi: "Yêu cầu nằm ngoài phạm vi foodtour.",
 };
 const deferredPrompt = "foodtour.prompt";
@@ -177,8 +177,11 @@ function parseReply(content) {
 function describe(content) {
   const reply = parseReply(content);
   if (!reply) return content;
-  const oldCatalogMessage = "Giờ mở quán và khoảng giá lấy từ CSV. Hãy xác nhận giờ bán món và giá suất với quán.";
-  const message = reply.message === oldCatalogMessage ? "" : reply.message;
+  const legacySummary = /^(?:Giờ mở quán và khoảng giá lấy từ CSV\. Hãy xác nhận giờ bán món và giá suất với quán\.|Lịch tham khảo từ danh mục quán thật\.?|Giờ mở cửa và giá chỉ mang tính tham khảo\.|Đã xếp lịch tham khảo\.)$/u;
+  const message = legacySummary.test(reply.message ?? "") ? "" : reply.message
+    ?.replace(/^Chưa có CSV cục bộ tại đường dẫn FOODTOUR_CSV\.$/u, "Danh mục quán hiện chưa sẵn sàng. Bạn thử lại sau nhé.")
+    .replace(/^CSV (chưa có|có) /u, "Danh mục quán $1 ")
+    .replace(/^Chế độ này hỗ trợ lập lịch tham khảo ở Hà Nội\.$/u, "Mình hỗ trợ xếp lịch ăn uống ở Hà Nội.");
   const headline = message || (reply.trip_state === "de_xuat" ? "Đã xếp phương án đề xuất." : outcomes[reply.status]);
   return [headline, reply.assumption_notice, ...(reply.next_steps ?? [])].filter(Boolean).join(" ") || content;
 }
@@ -299,13 +302,15 @@ function renderActive() {
     ui.sbStats.append(element("span", "Đi bộ khoảng " + plan.total_walk_estimate_min + " phút", "sb-stat"));
   }
   ui.sbTitle.textContent = plan ? "Lịch đã lưu" : "Lịch ăn uống";
-  if (plan?.status === "lich_hop_le") ui.sbSummary.textContent = "Lịch từ danh mục mẫu";
-  else if (plan?.status === "lich_tham_khao") ui.sbSummary.textContent = "Giờ mở cửa và giá chỉ mang tính tham khảo.";
-  else if (plan) ui.sbSummary.textContent = plan.message || "";
-  else {
+  let summary = "";
+  if (plan?.status === "lich_hop_le") summary = "Lịch từ danh mục mẫu";
+  else if (plan?.status === "da_hoan_tat") summary = plan.message;
+  else if (!plan) {
     const last = chat?.messages.at(-1);
-    ui.sbSummary.textContent = last?.role === "assistant" ? describe(last.content) : "";
+    if (last?.role === "assistant") summary = describe(last.content);
   }
+  ui.sbSummary.textContent = summary;
+  ui.sbSummary.hidden = !summary;
   const route = mapUI.mapsLink(mapStops.map((stop) => stop.point));
   ui.btnGMap.hidden = !route;
   if (route) ui.btnGMap.href = route;

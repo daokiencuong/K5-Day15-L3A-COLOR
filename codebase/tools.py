@@ -52,5 +52,5 @@ def lap_lich_quan_tham_khao(query, request, progress=None):
     """Xếp quán thực tế · ràng buộc, mô tả và CSV cục bộ · lịch tham khảo · chỉ đọc."""
     path = os.environ.get("FOODTOUR_CSV", "").strip()
     if not path or not Path(path).is_file():
-        return {"status": "thieu_du_lieu", "itinerary": [], "message": "Chưa có CSV cục bộ tại đường dẫn FOODTOUR_CSV."}
+        return {"status": "thieu_du_lieu", "itinerary": [], "message": "Danh mục quán hiện chưa sẵn sàng. Bạn thử lại sau nhé."}
     return plan_listings(query, read_csv(path), request, progress)

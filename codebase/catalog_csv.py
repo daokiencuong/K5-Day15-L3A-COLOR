@@ -171,7 +171,7 @@ def plan_listings(query, rows, request, progress=None):
         return {"status": status, "message": message, "data_source": "local_restaurant_csv", "itinerary": [], **fields}
 
     if query.get("intent") == "reserve_table" or normalized(query.get("city", "Hà Nội")) != "ha noi":
-        return result("tu_choi", "Chế độ này hỗ trợ lập lịch tham khảo ở Hà Nội.")
+        return result("tu_choi", "Mình hỗ trợ xếp lịch ăn uống ở Hà Nội.")
     try:
         date.fromisoformat(query["date"])
         budget = query["budget_vnd"]
@@ -181,7 +181,7 @@ def plan_listings(query, rows, request, progress=None):
     except (KeyError, TypeError, ValueError):
         return result("can_lam_ro", "Cần ngày đi, ngân sách dương và khung giờ hợp lệ.")
     if query.get("unmapped_required_items") or query.get("required_items") or query.get("vegetarian_only"):
-        return result("thieu_du_lieu", "CSV chưa có thực đơn, giờ bán từng món hoặc xác nhận suất ăn chay.")
+        return result("thieu_du_lieu", "Danh mục quán chưa có thực đơn, giờ bán từng món hoặc thông tin xác nhận suất ăn chay.")
     if query.get("avoid_rain") or query.get("avoid_congestion") or query.get("travel_mode", "walk") != "walk":
         return result("thieu_du_lieu", "Chế độ quán thật chưa có dự báo mưa và giao thông theo tuyến.")
     explicit_area, mentions_radius = (
@@ -227,7 +227,7 @@ def plan_listings(query, rows, request, progress=None):
         venue_count = len({venue["venue"] for venue in listings})
         if venue_count < len(slots) or not listings:
             message = (
-                f"CSV có {venue_count} quán đủ dữ liệu đã xác định thuộc phường {ward}. "
+                f"Danh mục quán có {venue_count} quán đủ dữ liệu để xếp lịch ở phường {ward}. "
                 f"Cần ít nhất {len(slots)} quán để xếp các bữa đã yêu cầu."
             )
             return result(
@@ -237,7 +237,7 @@ def plan_listings(query, rows, request, progress=None):
         key = venue_area_key(name)
         matches = [(venue, label) for venue in listings if key and (label := address_area(venue["address"], key))]
         if not matches:
-            return result("thieu_du_lieu", f"CSV chưa có địa chỉ quán xác nhận được khu vực {name}.")
+            return result("thieu_du_lieu", f"Chưa có địa chỉ quán được xác nhận ở khu vực {name}.")
         listings = [venue for venue, _ in matches]
         search_area = {"kind": "address_area", "venue_area": matches[0][1]}
 

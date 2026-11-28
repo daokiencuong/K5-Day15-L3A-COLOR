@@ -560,7 +560,7 @@ class TripSession:
             message = f"Có thể xếp {MEAL_LABELS[slot]} lúc {when} ở {venue}."
         else:
             message = f"Không xếp được {MEAL_LABELS[slot]} lúc {when} ở {venue}. Có thể ghé cùng quán lúc {at}."
-        plan["message"] = message + " Giờ và giá dựa trên danh mục. Chọn lịch để áp dụng."
+        plan["message"] = message + " Chọn lịch để áp dụng."
         plan["appointment"] = {"meal_slot": slot, "requested_time": when, "proposed_time": at}
         plan.pop("alternatives", None)
         return self.propose(trip, plan=plan)
