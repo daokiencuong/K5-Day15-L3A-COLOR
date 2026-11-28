@@ -11,10 +11,10 @@
 
 | STT | Họ và tên         | Mã học viên | Vai trò    | Phần việc chính |
 | --- | ----------------- | ----------- | ---------- | --------------- |
-| 1   | Đào Kiên Cường    | 2A202603396 | Đội trưởng | Điều phối, chốt lát cắt và tổng hợp CP1 |
-| 2   | Vũ Xuân Trường    | 2A202603433 | Thành viên | Tìm hiểu nguồn dữ liệu địa điểm, giờ hoạt động và giá tham khảo |
-| 3   | Nguyễn Tuấn Quang | 2A202603392 | Thành viên | Phỏng vấn khách và tổng hợp painpoint |
-| 4   | Nguyễn Lâm Hoàng  | 2A202603448 | Thành viên | Thiết kế luồng agent và tiêu chí đánh giá |
+| 1   | Đào Kiên Cường    | 2A202603396 | Đội trưởng | Crawl Data, hỗ trợ giao diện |
+| 2   | Vũ Xuân Trường    | 2A202603433 | Thành viên | Xây dựng giao diện |
+| 3   | Nguyễn Tuấn Quang | 2A202603392 | Thành viên | BE + Agent |
+| 4   | Nguyễn Lâm Hoàng  | 2A202603448 | Thành viên | BE + Agent |
 
 **Quy tắc điền**
 
