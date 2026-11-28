@@ -39,6 +39,44 @@ def normalized(value):
     return "".join(char for char in value if not unicodedata.combining(char))
 
 
+def explicit_constraints(request):
+    """Recover unambiguous literal dates and limits from the request."""
+    text = normalized(request)
+    result = {}
+    dates = set(re.findall(r"\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{4})\b", text))
+    if len(dates) == 1:
+        raw_date = dates.pop()
+        try:
+            result["date"] = (datetime.strptime(raw_date, "%d/%m/%Y").date() if "/" in raw_date else date.fromisoformat(raw_date)).isoformat()
+        except ValueError:
+            pass
+
+    for key, condition in (("avoid_rain", "mua"), ("avoid_congestion", "tac duong")):
+        if re.search(rf"\btranh\b[^,.!?;]{{0,30}}\b{condition}\b", text) and not re.search(r"\bkhong\s+(?:can|muon)\s+tranh\b", text):
+            result[key] = True
+
+    money = r"\b(\d+(?:\.\d{3})*)\s*(nghin(?:\s+dong)?|k|dong|vnd)\b"
+
+    def vnd(number, unit):
+        return int(number.replace(".", "")) * (1000 if unit.startswith("nghin") or unit == "k" else 1)
+
+    per_meal = re.search(r"\bmoi (?:mon|bua)[^\d,.;]*" + money, text)
+    if per_meal:
+        result["max_item_price_vnd"] = vnd(*per_meal.groups())
+        text = text[:per_meal.start()] + text[per_meal.end():]
+    amounts = re.findall(money, text)
+    if (len(amounts) == 1 and re.search(r"\b(?:ngan sach|toi da|co|con|trong|voi|muc chi)\b", text)
+            and not re.search(r"\b(?:da tra|da chi|da ton|tiet kiem|giam|tang them|cong them)\b", text)):
+        result["budget_vnd"] = vnd(*amounts[0])
+    leg_limits = re.findall(r"\b(?:toi da|khong qua)\s+(\d+)\s*phut\b", text)
+    if len(leg_limits) == 1 and re.search(r"\b(?:moi chang|tung chang)\b", text):
+        result["max_travel_leg_min"] = int(leg_limits[0])
+    modes = set(re.findall(r"\b(?:di|chay)\s+(bo|xe may)\b", text))
+    if len(modes) == 1 and not re.search(r"\b(?:khong|dung)\s+(?:muon\s+)?(?:di|chay)\s+(?:bo|xe may)\b", text):
+        result["travel_mode"] = "motorbike" if modes.pop() == "xe may" else "walk"
+    return result
+
+
 def mock_extract(request, items):
     """Replace this entry point with a model call for CP3."""
     text = normalized(request)

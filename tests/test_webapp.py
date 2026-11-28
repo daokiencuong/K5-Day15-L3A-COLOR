@@ -152,6 +152,68 @@ class WebChatChecks(unittest.TestCase):
         self.assertEqual(self.call(token="expired")[0], 401)
         self.assertEqual(self.call(token=None)[0], 401)
 
+    def test_turn_response_does_not_read_history_after_commit(self):
+        self.assertEqual(self.create()[0], 201)
+        original = self.request_supabase
+
+        def fail_after_commit(token, path, data, options):
+            if path.startswith("/rest/v1/foodtour_messages?") and self.chats[self.chat_id]["revision"] == 2:
+                raise ChatStoreError("Không tải được lịch sử.", 503)
+            return original(token, path, data, options)
+
+        with patch.object(self, "request_supabase", side_effect=fail_after_commit):
+            status, result = self.turn(1, "Xem lịch")
+        self.assertEqual(status, 200, result)
+        self.assertEqual(result["chat"]["revision"], 2)
+        self.assertEqual(len(result["chat"]["messages"]), 4)
+
+    def test_open_chat_rereads_when_turn_is_saved_while_reading_history(self):
+        self.assertEqual(self.create()[0], 201)
+        original = self.request_supabase
+
+        def concurrent_turn(token, path, data, options):
+            if path.startswith("/rest/v1/foodtour_messages?") and self.chats[self.chat_id]["revision"] == 1:
+                self.chats[self.chat_id]["revision"] = 2
+                self.messages[self.chat_id] += [{"role": "user", "content": "Xem lịch"},
+                                               {"role": "assistant", "content": "Lịch đã cập nhật"}]
+            return original(token, path, data, options)
+
+        with patch.object(self, "request_supabase", side_effect=concurrent_turn):
+            status, result = self.call(path=self.path)
+        self.assertEqual(status, 200, result)
+        self.assertEqual(result["chat"]["revision"], 2)
+        self.assertEqual(result["chat"]["messages"][-1]["content"], "Lịch đã cập nhật")
+
+    def test_agent_ignores_reservation_invented_by_model(self):
+        extracted = {"date": "2026-11-28", "budget_vnd": 350000, "intent": "reserve_table"}
+        with patch("agent.call_model", return_value={"text": json.dumps(extracted)}) as model:
+            status, result = self.create("Quán thật: Xếp ba bữa ăn ở Hà Nội, không cần đặt bàn.")
+            self.assertEqual(status, 201, result)
+            self.assertEqual(result["chat"]["active"]["status"], "lich_tham_khao")
+            model.reset_mock()
+            status, result = self.turn(1, "Đổi lịch: Giữ bàn giúp mình ở quán tối.")
+            self.assertEqual(status, 200, result)
+            self.assertEqual(json.loads(result["chat"]["messages"][-1]["content"])["status"], "tu_choi")
+            model.assert_not_called()
+
+    def test_agent_recovers_literal_budget_and_travel_limits(self):
+        extracted = {"date": "2026-11-30", "budget_vnd": 900000, "travel_mode": "walk", "max_travel_leg_min": 30,
+                     "start_time": "sáng", "end_time": "tối"}
+        text = ("Ngày 29/11/2026 mình đi xe máy, trưa ăn cơm chay, tối ăn miến chay và xếp đủ ba bữa ở Hà Nội. "
+                "Ngân sách 250.000 đồng, mỗi chặng tối đa 12 phút.")
+        extracted["required_items"] = ["COM", "MIE"]
+        with patch("agent.call_model", return_value={"text": json.dumps(extracted)}):
+            result = json.loads(answer(text)["output"])
+        self.assertEqual(result["status"], "khong_kha_thi")
+        self.assertIn("di_chuyen", result["reason_codes"])
+
+    def test_agent_keeps_three_meals_when_model_invents_a_snack(self):
+        extracted = {"date": "2026-11-28", "budget_vnd": 350000, "snack": "required"}
+        with patch("agent.call_model", return_value={"text": json.dumps(extracted)}):
+            result = json.loads(answer("Xếp ba bữa ở Hà Nội ngày 28/11/2026 trong 350.000 đồng.")["output"])
+        self.assertEqual(result["status"], "lich_hop_le")
+        self.assertEqual([meal["meal_slot"] for meal in result["itinerary"]], ["breakfast", "lunch", "dinner"])
+
     def test_venue_area_filters_all_options_and_survives_reopening(self):
         for venue in self.catalog[:4]:
             venue["address"] += ", Cầu Giấy, Hà Nội"

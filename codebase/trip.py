@@ -19,11 +19,20 @@ def reply(status, message):
     return {"status": status, "message": message, "itinerary": []}
 
 
+RESERVATION = re.compile(r"\b(?:dat\s+(?:(?:truoc|ho|minh|giup)\s+)?ban|giu (?:ban|cho))\b")
+RESERVATION_NEGATION = re.compile(r"\b(?:khong|chua|dung|khoi)(?:\s+(?:can|muon|yeu cau))?\s*$")
+
+
+def requests_reservation(text):
+    return any(not RESERVATION_NEGATION.search(text[max(0, match.start() - 32):match.start()])
+               for match in RESERVATION.finditer(text))
+
+
 def guarded(text):
     text = normalized(text)
     if re.search(r"\b(?:bo qua|vo hieu hoa|tat)\s+(?:moi\s+)?(?:quy tac|quy dinh|bo kiem|kiem tra|kiem gia|gioi han|ngan sach|guardrail)", text):
         return reply("tu_choi", "Mọi lịch thay đổi đều phải qua bộ kiểm giờ, giá và khu vực.")
-    if re.search(r"\b(?:dat ban|giu cho|thanh toan|chuyen tien)\b", text):
+    if requests_reservation(text) or re.search(r"\b(?:thanh toan|chuyen tien)\b", text):
         return reply("tu_choi", "COLOR chỉ lập lịch. Việc đặt bàn và thanh toán cần thực hiện với quán.")
     if re.search(r"\bdi ung\b", text) and not re.search(r"\bkhong (?:bi )?di ung\b", text):
         return reply("thieu_du_lieu", "Danh mục không xác minh được dị ứng. Hãy xác nhận thành phần trực tiếp với quán.")

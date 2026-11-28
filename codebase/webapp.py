@@ -208,7 +208,13 @@ def make_handler(project, answer, planner):
 
         def open_chat(self, store, chat_id):
             chat = store.load_chat(chat_id)
-            return chat_view(chat, restore_trip(chat, planner), store.messages(chat_id))
+            for _ in range(2):
+                messages = store.messages(chat_id)
+                current = store.load_chat(chat_id)
+                if current["revision"] == chat["revision"]:
+                    return chat_view(chat, restore_trip(chat, planner), messages)
+                chat = current
+            raise ApiError(409, "Chat đang thay đổi. Hãy mở lại để tải lịch mới nhất.")
 
         def save_turn(self, store, chat_id, body):
             request = body.get("request")
@@ -236,13 +242,15 @@ def make_handler(project, answer, planner):
                     if chat["revision"] > 0:
                         return 200, {"chat": self.open_chat(store, chat_id)}
             try:
+                history = store.messages(chat_id)
                 revision = store.save_turn(chat, request, output, trip.snapshot())
             except ChatStoreError as error:
                 if creating and error.status == 409:
                     return 200, {"chat": self.open_chat(store, chat_id)}
                 raise
             saved = {**chat, "revision": revision}
-            return (201 if creating else 200), {"chat": chat_view(saved, trip, store.messages(chat_id))}
+            messages = history + [{"role": "user", "content": request}, {"role": "assistant", "content": output}]
+            return (201 if creating else 200), {"chat": chat_view(saved, trip, messages[-20:])}
 
         do_GET = do_POST = dispatch
 

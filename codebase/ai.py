@@ -57,7 +57,7 @@ EXTRACTION_FIELDS = {
         "min_rating": {"type": "number"},
     },
     "context": {
-        "intent": {"type": "string", "enum": ["reserve_table", "outside_scope"]},
+        "intent": {"type": "string", "enum": ["plan", "reserve_table", "outside_scope"]},
         "travel_mode": {"type": "string", "enum": ["walk", "motorbike"]},
         "avoid_rain": {"type": "boolean"},
         "avoid_congestion": {"type": "boolean"},
