@@ -4,7 +4,7 @@ import re
 from dataclasses import asdict, dataclass, field, replace
 
 from foodtour import MEALS, clock, minutes, normalized
-from geo import literal_area, place_key
+from geo import hanoi_ward_name, is_ward_scope, literal_area
 
 
 MEAL_NAMES = {"sang": "breakfast", "trua": "lunch", "toi": "dinner", "nhe": "snack", "phu": "snack"}
@@ -153,7 +153,7 @@ class TripSession:
             result["applied_change"] = change
         return result
 
-    def new(self, query, request):
+    def new(self, query, request, *, initial=True):
         self.pending, self.suggestion = [], None
         if guard := guarded(request):
             return guard
@@ -163,10 +163,11 @@ class TripSession:
             return reply("can_lam_ro", "Bạn muốn tìm trong bán kính bao nhiêu mét hoặc kilomet?")
         slots = MEALS if query.get("snack") == "required" else DAY_SLOTS
         venue_area = query.get("venue_area") or ""
-        default_start = venue_area if place_key(venue_area).startswith("phuong ") else "O"
+        ward = hanoi_ward_name(venue_area) if is_ward_scope(venue_area) else None
+        default_start = f"Phường {ward}" if ward else "O"
         origin = query.get("start_point") or query.get("area_center") or default_start
         trip = Trip(query, request, origin, slots)
-        return self.propose(trip, initial=True)
+        return self.propose(trip, initial=initial)
 
     def revise(self, extracted, request):
         self.pending, self.suggestion = [], None

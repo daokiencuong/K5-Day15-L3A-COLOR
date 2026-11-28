@@ -56,6 +56,11 @@ def hanoi_ward_name(name):
     return WARD_NAMES.get(key) or WARD_NAMES.get(key.removeprefix("phuong "))
 
 
+def is_ward_scope(name):
+    key = place_key(name.partition(",")[0])
+    return key.startswith("phuong ") or (key in WARD_NAMES and key not in AMBIGUOUS_WARD_LABELS)
+
+
 def hanoi_address_areas(address):
     parts = [part.strip() for part in (address or "").split(",")]
     for index, part in enumerate(parts):

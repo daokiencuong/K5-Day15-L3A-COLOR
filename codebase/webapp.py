@@ -38,6 +38,11 @@ def uuid_text(value):
         raise ApiError(400, "Mã cuộc trò chuyện không hợp lệ.") from error
 
 
+def has_catalog():
+    catalog = os.getenv("FOODTOUR_CSV", "").strip()
+    return bool(catalog) and Path(catalog).is_file()
+
+
 def restore_trip(chat, planner):
     trip = TripSession(planner)
     if chat is not None:
@@ -157,9 +162,8 @@ def make_handler(project, answer, planner):
                     self.send(200, asset.read_bytes(), "image/png" if path.endswith(".png") else "font/woff2")
                     return
                 if self.command == "GET" and path == "/api/config":
-                    catalog = os.getenv("FOODTOUR_CSV", "").strip()
                     self.send_json(200, {"url": project.url, "publishableKey": project.key,
-                                         "hasCatalog": bool(catalog) and Path(catalog).is_file()})
+                                         "hasCatalog": has_catalog()})
                     return
                 self.send_json(*self.chats(path))
             except ApiError as error:
@@ -221,7 +225,7 @@ def make_handler(project, answer, planner):
                 return 200, {"chat": self.open_chat(store, chat_id)}
 
             trip = restore_trip(chat, planner)
-            output = answer(request, trip=trip)["output"]
+            output = answer(request, trip=trip, use_catalog=trip.active is not None or has_catalog())["output"]
             if chat is None:
                 try:
                     chat = store.create_chat(chat_id=chat_id, title=request[:84])

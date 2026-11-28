@@ -52,7 +52,8 @@ FOOD_TOPIC = re.compile(
 TRIP_DETAILS = re.compile(
     r"\b(?:ngan sach|ban kinh|vi tri|dang o|dang tai|bay gio|gio hien tai|xuat phat|"
     r"di bo|xe may|rating|luot danh gia|qua dong|het mon|dong cua|cho lau|tranh mua|tac duong|"
-    r"doi lich|doi gio|doi quan|doi khu vuc|them lai bua|thoi gian di|uu tien (?:mon|quan)|doi sang mon)\b|\d{1,2}:\d{2}"
+    r"doi lich|doi gio|doi quan|doi khu vuc|(?:doi|chuyen) sang phuong|"
+    r"them lai bua|thoi gian di|uu tien (?:mon|quan)|doi sang mon)\b|\d{1,2}:\d{2}"
 )
 OTHER_TASK = re.compile(
     r"\b(?:ke (?:cho\s+\w+\s+)?(?:chuyen|truyen)|viet\s+(?:cho\s+\w+\s+)?(?:tho|truyen|code|ma nguon|email|bai van)|"
@@ -79,7 +80,7 @@ def extract_trip_query(system, request):
     return query
 
 
-def trip_answer(text, trip):
+def trip_answer(text, trip, *, use_catalog=False):
     prefix, separator, request = text.partition(":")
     command = normalized(prefix.strip())
     exact = normalized(text.strip().rstrip(".?!"))
@@ -91,18 +92,9 @@ def trip_answer(text, trip):
         return trip.accept_suggestion()
     if exact in {"huy de xuat", "giu lich cu"}:
         return trip.discard_proposals()
-    if separator and command == "quan that":
-        if guard := guarded(request):
-            return guard
-        if not accepts_food_request(request):
-            return outside_scope()
-        extracted = extract_trip_query(LISTING_SYSTEM, request.strip())
-        if extracted.get("intent") == "outside_scope":
-            return outside_scope()
-        return trip.new(extracted, request.strip())
     natural_update = trip.active is not None and re.match(
         r"^(?:(?:minh|toi)\s+)?(?:da an|an xong|doi bua|doi lich|doi quan|doi khu vuc|doi gio|doi sang mon|giu bua|bo bua|"
-        r"them (?:lai )?bua|dang o|bay gio|ngan sach|ban kinh|uu tien (?:mon|quan)|"
+        r"(?:doi|chuyen) sang phuong|them (?:lai )?bua|dang o|bay gio|ngan sach|ban kinh|uu tien (?:mon|quan)|"
         r"quan (?:bua )?(?:sang|trua|toi)|(?:muon|chan)\s+(?:doi|thay|an))\b", exact,
     )
     if (separator and command == "doi lich") or natural_update:
@@ -117,11 +109,22 @@ def trip_answer(text, trip):
         if extracted.get("intent") == "outside_scope":
             return outside_scope()
         return trip.revise(extracted, update)
+    explicit_catalog = separator and command == "quan that"
+    if explicit_catalog or use_catalog:
+        request = (request if explicit_catalog else text).strip()
+        if guard := guarded(request):
+            return guard
+        if not accepts_food_request(request):
+            return outside_scope()
+        extracted = extract_trip_query(LISTING_SYSTEM, request)
+        if extracted.get("intent") == "outside_scope":
+            return outside_scope()
+        return trip.new(extracted, request, initial=not use_catalog or trip.active is None)
     return None
 
 
-def answer(text: str, *, trip=None) -> dict:
-    if (trip_output := trip_answer(text, TRIP if trip is None else trip)) is not None:
+def answer(text: str, *, trip=None, use_catalog=False) -> dict:
+    if (trip_output := trip_answer(text, TRIP if trip is None else trip, use_catalog=use_catalog)) is not None:
         note("dừng: " + trip_output["status"])
         return {"output": json.dumps(trip_output, ensure_ascii=False, indent=2)}
     if not accepts_food_request(text):

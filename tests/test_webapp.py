@@ -175,6 +175,48 @@ class WebChatChecks(unittest.TestCase):
                 self.assertEqual(len(plan["itinerary"]), 3)
                 self.assertTrue(all(leg["address"].endswith(", Cầu Giấy, Hà Nội") for leg in plan["itinerary"]))
 
+    def test_full_request_in_existing_chat_uses_csv_and_confirms_replacement(self):
+        for venue in self.catalog[:4]:
+            venue["address"] += ", Hà Đông, Hà Nội"
+        for venue in self.catalog[4:]:
+            venue["ward"] = "Giảng Võ"
+        with patch("webapp.has_catalog", return_value=True):
+            status, result = self.create(
+                "Lập lịch ăn khu vực Hà Đông ngày 28/11/2026, ngân sách 400k, đi bộ."
+            )
+        self.assertEqual(status, 201, result)
+        original = result["chat"]["active"]
+        self.assertEqual(original["search_area"]["venue_area"], "Hà Đông")
+
+        with patch("agent.call_model", return_value={"text": json.dumps({
+            "date": "2026-11-28", "venue_area": "Phú Diễn", "budget_vnd": 200_000,
+        })}):
+            status, result = self.turn(1, "Lập lịch ăn ở Phú Diễn ngày 28/11/2026, ngân sách 200k, đi bộ.")
+        self.assertEqual(status, 200, result)
+        unavailable = result["chat"]
+        reply = json.loads(unavailable["messages"][-1]["content"])
+        self.assertEqual(reply["status"], "thieu_du_lieu")
+        self.assertEqual(reply["search_area"]["venue_area"], "Phường Phú Diễn")
+        self.assertEqual(unavailable["active"], original)
+        self.assertEqual(unavailable["options"], [])
+
+        with patch("agent.call_model", return_value={"text": json.dumps({
+            "date": "2026-11-28", "venue_area": "Giảng Võ", "budget_vnd": 300_000,
+        })}):
+            status, result = self.turn(2, "Lập lịch ăn ở Giảng Võ ngày 28/11/2026, ngân sách 300k, đi bộ.")
+        self.assertEqual(status, 200, result)
+        proposal = result["chat"]
+        self.assertEqual(proposal["active"], original)
+        self.assertEqual(proposal["options"][0]["plan"]["search_area"]["venue_area"], "Phường Giảng Võ")
+        self.assertEqual(self.call(path=self.path)[1]["chat"], proposal)
+
+        status, result = self.turn(3, "Chọn lịch 1")
+        self.assertEqual(status, 200, result)
+        confirmed = self.call(path=self.path)[1]["chat"]
+        self.assertEqual(confirmed["active"]["search_area"]["venue_area"], "Phường Giảng Võ")
+        self.assertEqual(confirmed["active"]["itinerary"], proposal["options"][0]["plan"]["itinerary"])
+        self.assertEqual(confirmed["active"]["budget_remaining_vnd"], 300_000)
+
     def test_unknown_venue_area_reports_missing_data(self):
         status, result = self.create("Quán thật: Lên lịch ăn ba bữa khu vực Cầu Giấy, ngày 28/11/2026, ngân sách 350.000 đồng.")
         self.assertEqual(status, 201, result)

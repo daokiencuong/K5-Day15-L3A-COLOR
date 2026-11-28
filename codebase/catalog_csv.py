@@ -14,7 +14,7 @@ from embeddings import MODEL, relevance
 from foodtour import WINDOWS, clock, minutes, normalized
 from geo import (
     HANOI_WARDS, address_area, address_ward, distance_m, distance_to_segment_m, hanoi_ward_name,
-    literal_area, place_key, resolve_place, venue_area_key, within_catalog_area,
+    is_ward_scope, literal_area, resolve_place, venue_area_key, within_catalog_area,
 )
 
 
@@ -164,7 +164,7 @@ def plan_listings(query, rows, request, progress=None):
     search_area = None
     name = query.get("venue_area")
     ward = None
-    if name and place_key(name).startswith("phuong "):
+    if name and is_ward_scope(name):
         ward = hanoi_ward_name(name)
         if not ward:
             return result("can_lam_ro", "Hãy nhập tên một phường hiện hành của Hà Nội.")

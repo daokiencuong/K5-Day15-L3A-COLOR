@@ -142,13 +142,36 @@ function renderStop(meal, number, editable) {
   return row;
 }
 
-function describe(content) {
+function parseReply(content) {
   try {
-    const reply = JSON.parse(content);
-    const headline = reply.message || (reply.trip_state === "de_xuat" ? "Đã xếp phương án đề xuất." : outcomes[reply.status]);
-    return [headline, ...(reply.next_steps ?? [])].filter(Boolean).join(" ") || content;
+    return JSON.parse(content);
   } catch {
-    return content;
+    return null;
+  }
+}
+
+function describe(content) {
+  const reply = parseReply(content);
+  if (!reply) return content;
+  const headline = reply.message || (reply.trip_state === "de_xuat" ? "Đã xếp phương án đề xuất." : outcomes[reply.status]);
+  return [headline, ...(reply.next_steps ?? [])].filter(Boolean).join(" ") || content;
+}
+
+function renderTurnStatus(record, saved) {
+  const last = record?.messages.at(-1);
+  const reply = last?.role === "assistant" ? parseReply(last.content) : null;
+  const activeArea = record?.active?.search_area?.venue_area;
+  const activeNote = activeArea ? " Lịch đang dùng: " + activeArea + "." : "";
+  if (reply?.trip_state === "de_xuat" && record.options.length) {
+    const proposedArea = reply.search_area?.venue_area;
+    const area = proposedArea ? " cho khu vực " + proposedArea : "";
+    status("Đã lưu đề xuất" + area + ". Bấm Chọn lịch để áp dụng.");
+  } else if (reply?.status === "lich_hop_le" && record.active?.status === "lich_tham_khao") {
+    status("Lượt vừa rồi chạy bằng danh mục mẫu." + activeNote, true);
+  } else if (reply?.status && !["lich_hop_le", "lich_tham_khao", "da_hoan_tat"].includes(reply.status)) {
+    status(describe(last.content) + activeNote, true);
+  } else {
+    status(saved ? "Đã lưu vào Lịch của tôi." : "");
   }
 }
 
@@ -160,7 +183,9 @@ function renderOptions(record) {
     for (const meal of plan.itinerary) {
       meals.append(element("li", `${meal.start_time} · Bữa ${mealNames[meal.meal_slot]} · ${meal.venue}`));
     }
-    section.append(element("h3", "Phương án " + number),
+    const area = plan.search_area?.venue_area;
+    const heading = area ? "Phương án " + number + " · " + area : "Phương án " + number;
+    section.append(element("h3", heading),
       element("p", prices(plan.total_price_range_vnd, plan.total_price_vnd)), meals,
       command("Chọn lịch " + number, "Chọn lịch " + number));
     ui.tripOptions.append(section);
@@ -225,7 +250,7 @@ function renderActive() {
   ui.modeToggle.hidden = !hasPoints;
 }
 
-function showChat(record) {
+function showChat(record, { saved = false } = {}) {
   chat = record;
   createAttempt = undefined;
   const url = new URL(location.origin);
@@ -245,6 +270,7 @@ function showChat(record) {
   renderActive();
   renderOptions(chat);
   renderHistory(chat?.messages ?? []);
+  renderTurnStatus(chat, saved);
   markSelected();
   updateControls();
 }
@@ -287,18 +313,15 @@ async function loadList(isCurrent, offset = 0) {
 async function sendTurn(text, isCurrent) {
   if (!text) return;
   status("Đang xử lý yêu cầu…");
-  const useCatalog = config.hasCatalog && !chat?.active && !/^quán thật:/i.test(text);
-  const input = useCatalog ? "Quán thật: " + text : text;
   let result;
   if (chat) {
-    result = await request("/" + chat.id + "/turns", { request: input, revision: chat.revision });
+    result = await request("/" + chat.id + "/turns", { request: text, revision: chat.revision });
   } else {
-    if (createAttempt?.request !== input) createAttempt = { request: input, id: crypto.randomUUID() };
+    if (createAttempt?.request !== text) createAttempt = { request: text, id: crypto.randomUUID() };
     result = await request("", createAttempt);
   }
   if (!isCurrent()) return;
-  showChat(result.chat);
-  status("Đã lưu vào Lịch của tôi.");
+  showChat(result.chat, { saved: true });
   await loadList(isCurrent);
 }
 
